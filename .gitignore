@@ -1,0 +1,8 @@
+.env
+.vscode/
+backend/target/
+frontend/node_modules/
+frontend/dist/
+uploads/
+*.log
+backend/.backend.pid

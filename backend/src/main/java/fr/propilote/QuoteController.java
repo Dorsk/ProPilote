@@ -1,0 +1,90 @@
+package fr.propilote;
+
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Digits;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+@RestController @RequestMapping("/api/quotes")
+public class QuoteController {
+    public record Item(@NotBlank @Size(max=500) String description,@NotNull @DecimalMin("0.01") @Digits(integer=10,fraction=2) BigDecimal quantity,@NotNull @DecimalMin("0.00") @Digits(integer=10,fraction=2) BigDecimal unitPrice) {}
+    public record Input(@NotBlank @Size(max=200) String title,String sourceText,UUID customerId,UUID jobId,@DecimalMin("0.00") @DecimalMax("100.00") @Digits(integer=3,fraction=2) BigDecimal vatRate,@NotEmpty List<@Valid Item> items) {}
+    public record Quote(UUID id,int number,String title,String sourceText,UUID customerId,UUID jobId,String status,BigDecimal totalAmount,BigDecimal vatRate,BigDecimal vatAmount,BigDecimal totalIncl,List<Item> items) {}
+    public record Summary(UUID id,int number,String title,String status,BigDecimal totalAmount,BigDecimal vatRate,BigDecimal vatAmount,BigDecimal totalIncl) {}
+    public record StatusChange(String status) {}
+    private final JdbcTemplate db;private final AiOrchestratorService ai;private final QuotePdfService pdf;private final TenantAccess access;
+    QuoteController(JdbcTemplate db,AiOrchestratorService ai,QuotePdfService pdf,TenantAccess access){this.db=db;this.ai=ai;this.pdf=pdf;this.access=access;}
+    private UUID org(){return access.org();}
+    private void enabled(){access.feature("QUOTES");}
+    private QuotePricing.Totals totals(Input input){
+        QuotePricing.Totals result=QuotePricing.calculate(input.items(),input.vatRate());
+        if(result.excl().compareTo(new BigDecimal("9999999999.99"))>0 || result.incl().compareTo(new BigDecimal("9999999999.99"))>0)throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Montant du devis trop élevé");
+        return result;
+    }
+    private void validateLinks(Input input){
+        access.belongs("customers",input.customerId());access.belongs("jobs",input.jobId());
+        if(input.customerId()!=null && input.jobId()!=null){
+            Integer count=db.queryForObject("SELECT count(*) FROM jobs WHERE organization_id=? AND id=? AND customer_id=?",Integer.class,org(),input.jobId(),input.customerId());
+            if(count==null||count==0)throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Le chantier ne correspond pas au client");
+        }
+    }
+    private void writeItems(UUID id,List<Item> items){int position=1;for(Item item:items)db.update("INSERT INTO quote_items(organization_id,quote_id,position,description,quantity,unit_price) VALUES (?,?,?,?,?,?)",org(),id,position++,item.description().trim(),item.quantity(),item.unitPrice());}
+    @PostMapping @Transactional public Quote create(@Valid @RequestBody Input input){
+        enabled();validateLinks(input);QuotePricing.Totals sum=totals(input);UUID id=UUID.randomUUID();
+        db.queryForObject("SELECT id FROM organizations WHERE id=? FOR UPDATE",UUID.class,org());
+        int number=db.queryForObject("SELECT COALESCE(max(quote_number),0)+1 FROM quotes WHERE organization_id=?",Integer.class,org());
+        db.update("INSERT INTO quotes(id,organization_id,quote_number,customer_id,job_id,title,source_text,total_amount,vat_rate,vat_amount,total_incl,created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",id,org(),number,input.customerId(),input.jobId(),input.title().trim(),input.sourceText(),sum.excl(),sum.rate(),sum.vat(),sum.incl(),SecurityConfig.current().userId());
+        writeItems(id,input.items());return get(id);
+    }
+    @GetMapping public List<Summary> list(){enabled();return db.query("SELECT id,quote_number,title,status,total_amount,vat_rate,vat_amount,total_incl FROM quotes WHERE organization_id=? ORDER BY created_at DESC LIMIT 100",(rs,n)->new Summary(rs.getObject(1,UUID.class),rs.getInt(2),rs.getString(3),rs.getString(4),rs.getBigDecimal(5),rs.getBigDecimal(6),rs.getBigDecimal(7),rs.getBigDecimal(8)),org());}
+    @PostMapping("/extract") public String extract(@RequestBody Map<String,String> request){enabled();String text=request.getOrDefault("text","").trim();if(text.isEmpty()||text.length()>10000)throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Note invalide");return ai.extractQuoteDraft(org(),text);}
+    @GetMapping("/{id}") public Quote get(@PathVariable UUID id){
+        enabled();var rows=db.query("SELECT id,quote_number,title,source_text,customer_id,job_id,status,total_amount,vat_rate,vat_amount,total_incl FROM quotes WHERE organization_id=? AND id=?",(rs,n)->new Quote(rs.getObject(1,UUID.class),rs.getInt(2),rs.getString(3),rs.getString(4),rs.getObject(5,UUID.class),rs.getObject(6,UUID.class),rs.getString(7),rs.getBigDecimal(8),rs.getBigDecimal(9),rs.getBigDecimal(10),rs.getBigDecimal(11),List.of()),org(),id);
+        if(rows.isEmpty())throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Devis introuvable");Quote q=rows.getFirst();
+        List<Item> items=db.query("SELECT description,quantity,unit_price FROM quote_items WHERE organization_id=? AND quote_id=? ORDER BY position",(rs,n)->new Item(rs.getString(1),rs.getBigDecimal(2),rs.getBigDecimal(3)),org(),id);
+        return new Quote(q.id(),q.number(),q.title(),q.sourceText(),q.customerId(),q.jobId(),q.status(),q.totalAmount(),q.vatRate(),q.vatAmount(),q.totalIncl(),items);
+    }
+    @PutMapping("/{id}") @Transactional public Quote update(@PathVariable UUID id,@Valid @RequestBody Input input){
+        enabled();var statuses=db.query("SELECT status FROM quotes WHERE organization_id=? AND id=? FOR UPDATE",(rs,n)->rs.getString(1),org(),id);
+        if(statuses.isEmpty())throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Devis introuvable");
+        if(!statuses.getFirst().equals("DRAFT"))throw new ResponseStatusException(HttpStatus.CONFLICT,"Seul un brouillon peut être modifié");
+        validateLinks(input);QuotePricing.Totals sum=totals(input);
+        db.update("UPDATE quotes SET customer_id=?,job_id=?,title=?,source_text=?,total_amount=?,vat_rate=?,vat_amount=?,total_incl=?,updated_at=now() WHERE organization_id=? AND id=?",input.customerId(),input.jobId(),input.title().trim(),input.sourceText(),sum.excl(),sum.rate(),sum.vat(),sum.incl(),org(),id);
+        db.update("DELETE FROM quote_items WHERE organization_id=? AND quote_id=?",org(),id);writeItems(id,input.items());return get(id);
+    }
+    @GetMapping(value="/{id}/pdf",produces=MediaType.APPLICATION_PDF_VALUE) public ResponseEntity<byte[]> pdf(@PathVariable UUID id) throws java.io.IOException {
+        Quote quote=get(id);String organization=db.queryForObject("SELECT name FROM organizations WHERE id=?",String.class,org());byte[] content=pdf.render(quote,organization);
+        db.update("INSERT INTO audit_logs(organization_id,actor_user_id,action,subject_type,subject_id) VALUES (?,?, 'QUOTE_PDF_EXPORT','QUOTE',?)",org(),SecurityConfig.current().userId(),id);
+        return ResponseEntity.ok().contentType(MediaType.APPLICATION_PDF).header("Content-Disposition","attachment; filename=devis-"+quote.number()+".pdf").body(content);
+    }
+    @PatchMapping("/{id}/status") @Transactional public Quote changeStatus(@PathVariable UUID id,@RequestBody StatusChange change){
+        enabled();var statuses=db.query("SELECT status FROM quotes WHERE organization_id=? AND id=? FOR UPDATE",(rs,n)->rs.getString(1),org(),id);
+        if(statuses.isEmpty())throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Devis introuvable");
+        Quote current=get(id);String next=change.status();if(next==null)throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Statut obligatoire");
+        boolean valid=(current.status().equals("DRAFT")&&next.equals("SENT"))||(current.status().equals("SENT")&&(next.equals("ACCEPTED")||next.equals("REJECTED")));
+        if(!valid)throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Transition de statut invalide");
+        db.update("UPDATE quotes SET status=?,updated_at=now() WHERE organization_id=? AND id=?",next,org(),id);
+        if(next.equals("SENT") && db.queryForObject("SELECT count(*) FROM organization_feature_flags WHERE organization_id=? AND feature='FOLLOW_UPS' AND enabled",Integer.class,org())>0){
+            for(int days:new int[]{4,10,21})db.update("INSERT INTO follow_ups(organization_id,quote_id,customer_id,due_at,step_days) SELECT q.organization_id,q.id,q.customer_id,now() + (? * interval '1 day'),? FROM quotes q JOIN customers c ON c.organization_id=q.organization_id AND c.id=q.customer_id WHERE q.organization_id=? AND q.id=? AND c.follow_up_consent=true",days,days,org(),id);
+        }
+        if(next.equals("ACCEPTED")||next.equals("REJECTED"))db.update("UPDATE follow_ups SET status='CANCELLED' WHERE organization_id=? AND quote_id=? AND status='PENDING'",org(),id);
+        db.update("INSERT INTO audit_logs(organization_id,actor_user_id,action,subject_type,subject_id) VALUES (?,?,'QUOTE_STATUS_CHANGED','QUOTE',?)",org(),SecurityConfig.current().userId(),id);
+        return get(id);
+    }
+}

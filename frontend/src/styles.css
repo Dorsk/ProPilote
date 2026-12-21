@@ -1,0 +1,13 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+body { @apply m-0 bg-bg font-sans text-ink; }
+button, a { touch-action: manipulation; }
+@layer components {
+  .field { @apply min-h-14 w-full rounded-2xl border border-line bg-card px-4 text-base text-ink focus:outline-none focus:ring-2 focus:ring-brand; }
+  .primary { @apply w-full min-h-14 rounded-2xl bg-brand text-white font-semibold text-base active:bg-brand-ink disabled:opacity-50; }
+  .secondary { @apply w-full min-h-14 rounded-2xl bg-card text-brand border border-line font-semibold; }
+  .panel { @apply rounded-2xl bg-card border border-line p-4; }
+  .mobile-sheet-link { @apply flex min-h-14 items-center rounded-2xl border border-line bg-card px-4 font-semibold text-ink; }
+}

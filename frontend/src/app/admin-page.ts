@@ -1,0 +1,41 @@
+import { Component, OnInit, inject, signal } from '@angular/core';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { Api, AdminOverview } from './api';
+
+const labels:Record<string,string>={QUOTES:'Devis',PRE_DIAGNOSTICS:'Pré-diagnostic',APPOINTMENTS:'Planning',FOLLOW_UPS:'Relances devis',MISSED_CALLS:'Appels manqués',MATERIAL_RECEIPTS:'Tickets matériaux',INVENTORY:'Stock',DOCUMENT_SUMMARIES:'Synthèse CCTP',HANDOVER_REPORTS:'PV de réception',MAINTENANCE_REMINDERS:'Entretiens annuels',PAYMENT_REMINDERS:'Litiges et impayés'};
+
+@Component({standalone:true,imports:[ReactiveFormsModule],template:`
+<main class="p-4 max-w-3xl mx-auto space-y-5">
+  <div><h1 class="text-2xl font-bold text-ink">Administration</h1><p class="text-sm text-mute">Équipe, modules et consommation IA</p></div>
+  @if(error()){<p role="alert" class="text-sm text-danger">{{error()}}</p>}
+  @if(success()){<p role="status" class="text-sm text-ink">{{success()}}</p>}
+  @if(loading()){<p class="panel text-mute">Chargement…</p>}
+  @if(data();as info){
+    <section class="panel"><h2 class="text-lg font-semibold">{{info.organizationName}}</h2><p class="text-sm text-mute">Quota IA ce mois : {{info.aiUsed}} / {{info.aiMonthlyQuota}} requêtes</p></section>
+    <section class="space-y-3"><h2 class="text-lg font-semibold">Équipe</h2>
+      @for(member of info.members;track member.id){<div class="panel"><div class="font-semibold">{{member.displayName}} <span class="text-sm text-mute">· {{member.role}}</span></div><div class="text-sm text-mute">{{member.email}}</div></div>}
+      <form class="panel space-y-4" [formGroup]="form" (ngSubmit)="addTech()"><h3 class="font-semibold">Ajouter un technicien</h3>
+        <label class="block text-sm font-semibold">Nom<input class="field mt-2" formControlName="displayName" autocomplete="name"></label>
+        <label class="block text-sm font-semibold">Adresse e-mail<input class="field mt-2" type="email" formControlName="email" autocomplete="email"></label>
+        <label class="block text-sm font-semibold">Mot de passe initial<input class="field mt-2" type="password" formControlName="password" autocomplete="new-password"></label>
+        <p class="text-sm text-mute">Communiquez ce mot de passe au technicien par un canal sûr.</p>
+        <button class="primary" [disabled]="saving()">{{saving()?'Enregistrement…':'Ajouter le technicien'}}</button>
+      </form>
+    </section>
+    <section class="space-y-3"><h2 class="text-lg font-semibold">Modules</h2>
+      @for(module of info.modules;track module.feature){<div class="panel flex items-center justify-between gap-3"><div><div class="font-semibold">{{label(module.feature)}}</div><div class="text-sm text-mute">{{module.available?(module.enabled?'Actif':'Inactif'):'À venir'}}</div></div>
+        @if(module.available){<button class="min-h-14 rounded-2xl border border-line bg-card px-4 text-brand font-semibold" (click)="toggle(module.feature,!module.enabled)" [disabled]="saving()">{{module.enabled?'Désactiver':'Activer'}}</button>}
+      </div>}
+    </section>
+  }
+</main>`})
+export class AdminPage implements OnInit {
+  private api=inject(Api);private fb=inject(FormBuilder);
+  data=signal<AdminOverview|null>(null);loading=signal(true);saving=signal(false);error=signal('');success=signal('');
+  form=this.fb.nonNullable.group({displayName:['',Validators.required],email:['',[Validators.required,Validators.email]],password:['',[Validators.required,Validators.minLength(12)]]});
+  label(flag:string){return labels[flag]??flag;}
+  ngOnInit(){this.reload();}
+  reload(){this.api.adminOverview().subscribe({next:value=>{this.data.set(value);this.loading.set(false);},error:()=>{this.loading.set(false);this.error.set('Impossible de charger l’administration.');}});}
+  addTech(){if(this.form.invalid){this.error.set('Renseignez le nom, un e-mail valide et un mot de passe de 12 caractères minimum.');return;}this.saving.set(true);this.error.set('');const v=this.form.getRawValue();this.api.createTech(v.displayName,v.email,v.password).subscribe({next:()=>{this.form.reset();this.saving.set(false);this.success.set('Technicien ajouté.');this.reload();},error:()=>{this.saving.set(false);this.error.set('Création impossible. Vérifiez que cette adresse n’est pas déjà utilisée.');}});}
+  toggle(feature:string,enabled:boolean){this.saving.set(true);this.error.set('');this.api.setFeature(feature,enabled).subscribe({next:()=>{this.saving.set(false);this.success.set('Module mis à jour.');this.reload();},error:()=>{this.saving.set(false);this.error.set('Modification impossible.');}});}
+}
