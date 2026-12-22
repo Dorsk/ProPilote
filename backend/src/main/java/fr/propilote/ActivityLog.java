@@ -56,7 +56,7 @@ public class ActivityLog implements HandlerInterceptor {
         add("MISSED_CALLS","POST /api/missed-calls","Appel manqué ajouté");
         add("FILES","POST /api/files","Fichier envoyé","GET /api/files/{id}","Fichier téléchargé");
         add("TEAM","POST /api/admin/members","Technicien ajouté","PATCH /api/admin/members/{id}","Accès d'un technicien modifié");
-        add("ADMIN","PUT /api/admin/features/{feature}","Module activé ou désactivé","PUT /api/admin/profile","Informations de l'entreprise modifiées","GET /api/admin/log/export","Journal exporté");
+        add("ADMIN","PUT /api/admin/features/{feature}","Module activé ou désactivé","PUT /api/admin/profile","Informations de l'entreprise modifiées","POST /api/admin/profile/logo","Logo ajouté","DELETE /api/admin/profile/logo","Logo retiré","GET /api/admin/log/export","Journal exporté");
         add("BILLING","POST /api/billing/checkout","Paiement de l'abonnement ouvert","POST /api/billing/portal","Gestion de l'abonnement ouverte","SYSTEM subscription","Abonnement mis à jour");
         // Actions reprises de l'ancien journal.
         add("ACCOUNT","REGISTER","Création d'un compte artisan","LOGIN","Connexion");

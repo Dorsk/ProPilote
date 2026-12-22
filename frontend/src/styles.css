@@ -8,6 +8,9 @@ button, a { touch-action: manipulation; }
   .field { @apply min-h-14 w-full rounded-2xl border border-line bg-card px-4 text-base text-ink focus:outline-none focus:ring-2 focus:ring-brand; }
   .primary { @apply w-full min-h-14 rounded-2xl bg-brand text-white font-semibold text-base active:bg-brand-ink disabled:opacity-50; }
   .secondary { @apply w-full min-h-14 rounded-2xl bg-card text-brand border border-line font-semibold; }
+  /* Les composants qui empilent des panneaux sont des blocs espacés, sinon leurs panneaux se touchent. */
+  app-admin-log, app-admin-activity { @apply block space-y-5; }
+  app-billing-panel, app-company-logo, app-company-profile-form { @apply block; }
   .panel { @apply rounded-2xl bg-card border border-line p-4; }
   .mobile-sheet-link { @apply flex min-h-14 items-center rounded-2xl border border-line bg-card px-4 font-semibold text-ink; }
 }

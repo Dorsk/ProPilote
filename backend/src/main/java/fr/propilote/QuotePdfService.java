@@ -6,6 +6,7 @@ import org.apache.pdfbox.pdmodel.PDPageContentStream;
 import org.apache.pdfbox.pdmodel.common.PDRectangle;
 import org.apache.pdfbox.pdmodel.font.PDType1Font;
 import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
+import org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject;
 import org.springframework.stereotype.Service;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -30,8 +31,9 @@ public class QuotePdfService {
     private final PDType1Font normal=new PDType1Font(Standard14Fonts.FontName.HELVETICA);
     private final PDType1Font bold=new PDType1Font(Standard14Fonts.FontName.HELVETICA_BOLD);
 
-    public byte[] render(QuoteController.Quote quote,OrganizationProfileController.Profile company,Client client,String worksite,LocalDate issuedOn) throws IOException {
+    public byte[] render(QuoteController.Quote quote,OrganizationProfileController.Profile company,Client client,String worksite,LocalDate issuedOn,byte[] logo) throws IOException {
         try(PDDocument document=new PDDocument();Writer out=new Writer(document)){
+            if(logo!=null)out.logo(logo);
             out.text(company.name(),bold,15,LEFT);out.down(20);
             out.paragraph(company.address(),normal,10,LEFT,300);
             out.paragraph(join(" ",company.postcode(),company.city()),normal,10,LEFT,300);
@@ -152,6 +154,13 @@ public class QuotePdfService {
             for(String line:wrap(value,font,size,max)){ensure(LEADING);text(line,font,size,x);down(LEADING);}
         }
         void total(String label,String amount,PDType1Font font) throws IOException {text(label,font,11,320);right(amount,font,11,RIGHT);down(16);}
+        /** En haut à droite, réduit pour tenir dans 150 × 60 points sans déformation. */
+        void logo(byte[] content) throws IOException {
+            var image=PDImageXObject.createFromByteArray(document,content,"logo");
+            float scale=Math.min(1,Math.min(150f/image.getWidth(),60f/image.getHeight()));
+            float width=image.getWidth()*scale,height=image.getHeight()*scale;
+            stream.drawImage(image,RIGHT-width,y+12-height,width,height);
+        }
         void rule() throws IOException {stream.moveTo(LEFT,y);stream.lineTo(RIGHT,y);stream.stroke();}
         void tableHeader() throws IOException {
             text("Désignation",bold,10,LEFT);right("Qté",bold,10,QUANTITY_RIGHT);right("P.U. HT",bold,10,UNIT_RIGHT);right("Total HT",bold,10,RIGHT);

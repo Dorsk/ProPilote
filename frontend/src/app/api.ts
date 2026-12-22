@@ -12,6 +12,7 @@ export interface ActivityEntry {at:string;actorType:'PRO'|'CLIENT'|'SYSTEM';acto
 export interface ActivityLogPage {entries:ActivityEntry[];total:number;pageSize:number;features:{code:string;label:string}[];platform:boolean}
 export interface Company {name:string;status:string|null;periodEnd:string|null;users:number;createdAt:string}
 export interface Billing {configured:boolean;status:string|null;periodEnd:string|null;manageable:boolean}
+export interface Dashboard {pendingBookings:number|null;visits:{startsAt:string;customer:string;place:string}[]|null;draftQuotes:number|null;sentQuotes:{count:number;total:number}|null;unpaid:{count:number;total:number}|null;followUpsDue:number|null;lowStock:number|null;setup:{code:string;done:boolean}[]}
 export interface Customer {id:string;name:string;email:string|null;phone:string|null;address:string|null;postcode:string|null;city:string|null;followUpConsent:boolean}
 export type CustomerInput={name:string;email:string;phone:string;address:string;postcode:string;city:string;followUpConsent:boolean};
 export interface CompanyProfile {name:string;address:string|null;postcode:string|null;city:string|null;phone:string|null;contactEmail:string|null;siret:string|null;vatNumber:string|null;legalInfo:string|null;insuranceInfo:string|null;paymentTerms:string|null;quoteValidityDays:number;vatExempt:boolean}
@@ -58,6 +59,10 @@ export class Api {
   setFeature(feature:string,enabled:boolean){return this.http.put(base+'/admin/features/'+feature,{enabled}).pipe(tap(()=>this.flags.update(flags=>({...flags,[feature]:enabled}))));}
   customers(q=''){return this.http.get<Customer[]>(base+'/customers',{params:q?{q}:{}});}
   updateCustomer(id:string,body:CustomerInput){return this.http.put<Customer>(base+'/customers/'+id,body);}
+  dashboard(){return this.http.get<Dashboard>(base+'/dashboard');}
+  logo(){return this.http.get(base+'/admin/profile/logo',{responseType:'blob'});}
+  uploadLogo(file:File){const body=new FormData();body.append('logo',file);return this.http.post(base+'/admin/profile/logo',body);}
+  deleteLogo(){return this.http.delete(base+'/admin/profile/logo');}
   companyProfile(){return this.http.get<CompanyProfile>(base+'/admin/profile');}
   saveCompanyProfile(body:CompanyProfile){return this.http.put<CompanyProfile>(base+'/admin/profile',body);}
   createCustomer(body:CustomerInput){return this.http.post<Customer>(base+'/customers',body);}

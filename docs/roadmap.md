@@ -55,10 +55,12 @@
 
 ## P1 — Finir le module pilote Devis
 
+- [x] Tableau de bord des actions à traiter, guide de démarrage, administration en onglets.
+- [x] Logo sur les devis et exemplaire figé à l'envoi (les devis envoyés avant cette version sont encore régénérés).
 - [ ] Ajouter la suppression/anonymisation des clients (durée de conservation des devis à décider avant). Création, modification et recherche des clients et chantiers sont disponibles.
 - [x] Édition des devis brouillons et des lignes, calculs HT/TVA/TTC et numérotation par organisation.
 - [ ] Faire vérifier les mentions des devis avant une utilisation commerciale. Les coordonnées, le SIRET, la TVA, l'assurance, la validité et les conditions de paiement se saisissent dans Administration et apparaissent sur le PDF.
-- [ ] Finaliser le PDF : aperçu, logo, et figer le contenu d'un devis envoyé (il est aujourd'hui régénéré avec les informations actuelles de l'entreprise et du client).
+- [ ] Ajouter un aperçu du PDF avant envoi.
 - [x] Cycle de statuts : brouillon, envoyé, accepté, refusé ; contrôles de transition.
 - [ ] Extraction IA réelle avec sortie JSON validée côté serveur, gestion des erreurs et des quotas.
 - [ ] États vide, chargement, erreur et accessibilité WCAG AA vérifiés sur tous les écrans du pilote.

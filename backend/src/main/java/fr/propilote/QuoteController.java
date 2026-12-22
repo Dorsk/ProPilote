@@ -29,8 +29,9 @@ public class QuoteController {
     public record Summary(UUID id,int number,String title,String status,BigDecimal totalAmount,BigDecimal vatRate,BigDecimal vatAmount,BigDecimal totalIncl) {}
     public record StatusChange(String status) {}
     private final JdbcTemplate db;private final AiOrchestratorService ai;private final QuotePdfService pdf;private final TenantAccess access;
-    QuoteController(JdbcTemplate db,AiOrchestratorService ai,QuotePdfService pdf,TenantAccess access){this.db=db;this.ai=ai;this.pdf=pdf;this.access=access;}
+    QuoteController(JdbcTemplate db,AiOrchestratorService ai,QuotePdfService pdf,TenantAccess access,StorageService storage){this.storage=storage;this.db=db;this.ai=ai;this.pdf=pdf;this.access=access;}
     private UUID org(){return access.org();}
+    private final StorageService storage;
     private void enabled(){access.feature("QUOTES");}
     private QuotePricing.Totals totals(Input input){
         QuotePricing.Totals result=QuotePricing.calculate(input.items(),input.vatRate());
@@ -70,20 +71,30 @@ public class QuoteController {
     }
     @GetMapping(value="/{id}/pdf",produces=MediaType.APPLICATION_PDF_VALUE) public ResponseEntity<byte[]> pdf(@PathVariable UUID id) throws java.io.IOException {
         Quote quote=get(id);
-        var clients=db.query("SELECT c.name,c.address,c.postcode,c.city,c.email,c.phone FROM quotes q LEFT JOIN jobs j ON j.organization_id=q.organization_id AND j.id=q.job_id JOIN customers c ON c.organization_id=q.organization_id AND c.id=COALESCE(q.customer_id,j.customer_id) WHERE q.organization_id=? AND q.id=?",(rs,n)->new QuotePdfService.Client(rs.getString(1),rs.getString(2),rs.getString(3),rs.getString(4),rs.getString(5),rs.getString(6)),org(),id);
-        var worksites=db.queryForList("SELECT j.address FROM quotes q JOIN jobs j ON j.organization_id=q.organization_id AND j.id=q.job_id WHERE q.organization_id=? AND q.id=?",String.class,org(),id);
-        var issuedOn=db.queryForObject("SELECT created_at FROM quotes WHERE organization_id=? AND id=?",java.time.OffsetDateTime.class,org(),id).atZoneSameInstant(java.time.ZoneId.of("Europe/Paris")).toLocalDate();
-        byte[] content=pdf.render(quote,OrganizationProfileController.load(db,org()),clients.isEmpty()?null:clients.getFirst(),worksites.isEmpty()?null:worksites.getFirst(),issuedOn);
+        byte[] frozen=db.queryForObject("SELECT sent_pdf FROM quotes WHERE organization_id=? AND id=?",byte[].class,org(),id);
+        byte[] content=frozen!=null?frozen:render(quote,false);
         db.update("INSERT INTO audit_logs(organization_id,actor_user_id,action,subject_type,subject_id) VALUES (?,?, 'QUOTE_PDF_EXPORT','QUOTE',?)",org(),SecurityConfig.current().userId(),id);
         return ResponseEntity.ok().contentType(MediaType.APPLICATION_PDF).header("Content-Disposition","attachment; filename=devis-"+quote.number()+".pdf").body(content);
     }
-    @PatchMapping("/{id}/status") @Transactional public Quote changeStatus(@PathVariable UUID id,@RequestBody StatusChange change){
+    /** À l'envoi, le devis est daté du jour ; avant, de sa création. */
+    private byte[] render(Quote quote,boolean sending) throws java.io.IOException {
+        UUID id=quote.id();
+        var clients=db.query("SELECT c.name,c.address,c.postcode,c.city,c.email,c.phone FROM quotes q LEFT JOIN jobs j ON j.organization_id=q.organization_id AND j.id=q.job_id JOIN customers c ON c.organization_id=q.organization_id AND c.id=COALESCE(q.customer_id,j.customer_id) WHERE q.organization_id=? AND q.id=?",(rs,n)->new QuotePdfService.Client(rs.getString(1),rs.getString(2),rs.getString(3),rs.getString(4),rs.getString(5),rs.getString(6)),org(),id);
+        var worksites=db.queryForList("SELECT j.address FROM quotes q JOIN jobs j ON j.organization_id=q.organization_id AND j.id=q.job_id WHERE q.organization_id=? AND q.id=?",String.class,org(),id);
+        var zone=java.time.ZoneId.of("Europe/Paris");
+        var issuedOn=sending?java.time.LocalDate.now(zone):db.queryForObject("SELECT created_at FROM quotes WHERE organization_id=? AND id=?",java.time.OffsetDateTime.class,org(),id).atZoneSameInstant(zone).toLocalDate();
+        String logo=db.queryForObject("SELECT logo_path FROM organizations WHERE id=?",String.class,org());
+        return pdf.render(quote,OrganizationProfileController.load(db,org()),clients.isEmpty()?null:clients.getFirst(),worksites.isEmpty()?null:worksites.getFirst(),issuedOn,
+                logo==null?null:storage.load(org(),logo));
+    }
+    @PatchMapping("/{id}/status") @Transactional public Quote changeStatus(@PathVariable UUID id,@RequestBody StatusChange change) throws java.io.IOException {
         enabled();var statuses=db.query("SELECT status FROM quotes WHERE organization_id=? AND id=? FOR UPDATE",(rs,n)->rs.getString(1),org(),id);
         if(statuses.isEmpty())throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Devis introuvable");
         Quote current=get(id);String next=change.status();if(next==null)throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Statut obligatoire");
         boolean valid=(current.status().equals("DRAFT")&&next.equals("SENT"))||(current.status().equals("SENT")&&(next.equals("ACCEPTED")||next.equals("REJECTED")));
         if(!valid)throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Transition de statut invalide");
         db.update("UPDATE quotes SET status=?,updated_at=now() WHERE organization_id=? AND id=?",next,org(),id);
+        if(next.equals("SENT"))db.update("UPDATE quotes SET sent_at=now(),sent_pdf=? WHERE organization_id=? AND id=?",render(get(id),true),org(),id);
         if(next.equals("SENT") && db.queryForObject("SELECT count(*) FROM organization_feature_flags WHERE organization_id=? AND feature='FOLLOW_UPS' AND enabled",Integer.class,org())>0){
             for(int days:new int[]{4,10,21})db.update("INSERT INTO follow_ups(organization_id,quote_id,customer_id,due_at,step_days) SELECT q.organization_id,q.id,q.customer_id,now() + (? * interval '1 day'),? FROM quotes q JOIN customers c ON c.organization_id=q.organization_id AND c.id=q.customer_id WHERE q.organization_id=? AND q.id=? AND c.follow_up_consent=true",days,days,org(),id);
         }
