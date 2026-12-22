@@ -26,9 +26,11 @@
 
 ## Réservation en ligne
 
-- [x] Étape 1 : plages de disponibilité, page de réservation publique par artisan, acceptation/refus, itinéraires, e-mails avec `.ics` en file d'envoi.
-- [ ] Configurer un serveur SMTP et vérifier la réception réelle des e-mails.
-- [ ] Étapes 2 à 4 (annuaire, agendas, SMS) : voir [reservation-artisans.md](reservation-artisans.md).
+- [x] Disponibilités, réservation publique, annuaire, comptes particuliers, photos, déplacement, autre créneau, rappels, avis.
+- [x] Canaux e-mail, SMS, notification et agendas Google/Outlook codés, testés avec un serveur simulé.
+- [ ] Configurer et essayer les vrais services (SMTP, Brevo, Google, Microsoft, notifications sur téléphone).
+- [ ] Vérifier le SIRET et l'assurance avant inscription à l'annuaire, modérer les avis, faire valider les obligations de plateforme et l'information RGPD.
+- [ ] Vérification d'e-mail et mot de passe oublié pour les particuliers.
 
 ## P0 — Rendre le socle fiable avant de l'étendre
 

@@ -2,10 +2,11 @@ import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Api, AdminOverview } from './api';
 import { CompanyProfileForm } from './company-profile-form';
+import { AdminActivityPanel } from './admin-activity';
 
 const labels:Record<string,string>={QUOTES:'Devis',PRE_DIAGNOSTICS:'Pré-diagnostic',APPOINTMENTS:'Planning',FOLLOW_UPS:'Relances devis',MISSED_CALLS:'Appels manqués',MATERIAL_RECEIPTS:'Tickets matériaux',INVENTORY:'Stock',DOCUMENT_SUMMARIES:'Synthèse CCTP',HANDOVER_REPORTS:'PV de réception',MAINTENANCE_REMINDERS:'Entretiens annuels',PAYMENT_REMINDERS:'Litiges et impayés'};
 
-@Component({standalone:true,imports:[ReactiveFormsModule,CompanyProfileForm],template:`
+@Component({standalone:true,imports:[ReactiveFormsModule,CompanyProfileForm,AdminActivityPanel],template:`
 <main class="p-4 max-w-3xl mx-auto space-y-5">
   <div><h1 class="text-2xl font-bold text-ink">Administration</h1><p class="text-sm text-mute">Équipe, modules et consommation IA</p></div>
   @if(error()){<p role="alert" class="text-sm text-danger">{{error()}}</p>}
@@ -15,7 +16,7 @@ const labels:Record<string,string>={QUOTES:'Devis',PRE_DIAGNOSTICS:'Pré-diagnos
     <section class="panel"><h2 class="text-lg font-semibold">{{info.organizationName}}</h2><p class="text-sm text-mute">Quota IA ce mois : {{info.aiUsed}} / {{info.aiMonthlyQuota}} requêtes</p></section>
     <app-company-profile-form (saved)="reload()" />
     <section class="space-y-3"><h2 class="text-lg font-semibold">Équipe</h2>
-      @for(member of info.members;track member.id){<div class="panel"><div class="font-semibold">{{member.displayName}} <span class="text-sm text-mute">· {{member.role}}</span></div><div class="text-sm text-mute">{{member.email}}</div></div>}
+      @for(member of info.members;track member.id){<div class="panel"><div class="font-semibold">{{member.displayName}} <span class="text-sm text-mute">· {{member.role}}</span></div><div class="text-sm text-mute">{{member.email}}{{member.active?'':' · désactivé'}}</div>@if(member.role==='TECH'){<button type="button" class="secondary mt-2" (click)="setActive(member.id,!member.active)" [disabled]="saving()">{{member.active?'Désactiver l’accès':'Réactiver l’accès'}}</button>}</div>}
       <form class="panel space-y-4" [formGroup]="form" (ngSubmit)="addTech()"><h3 class="font-semibold">Ajouter un technicien</h3>
         <label class="block text-sm font-semibold">Nom<input class="field mt-2" formControlName="displayName" autocomplete="name"></label>
         <label class="block text-sm font-semibold">Adresse e-mail<input class="field mt-2" type="email" formControlName="email" autocomplete="email"></label>
@@ -29,6 +30,7 @@ const labels:Record<string,string>={QUOTES:'Devis',PRE_DIAGNOSTICS:'Pré-diagnos
         @if(module.available){<button class="min-h-14 rounded-2xl border border-line bg-card px-4 text-brand font-semibold" (click)="toggle(module.feature,!module.enabled)" [disabled]="saving()">{{module.enabled?'Désactiver':'Activer'}}</button>}
       </div>}
     </section>
+    <app-admin-activity />
   }
 </main>`})
 export class AdminPage implements OnInit {
@@ -39,5 +41,6 @@ export class AdminPage implements OnInit {
   ngOnInit(){this.reload();}
   reload(){this.api.adminOverview().subscribe({next:value=>{this.data.set(value);this.loading.set(false);},error:()=>{this.loading.set(false);this.error.set('Impossible de charger l’administration.');}});}
   addTech(){if(this.form.invalid){this.error.set('Renseignez le nom, un e-mail valide et un mot de passe de 12 caractères minimum.');return;}this.saving.set(true);this.error.set('');const v=this.form.getRawValue();this.api.createTech(v.displayName,v.email,v.password).subscribe({next:()=>{this.form.reset();this.saving.set(false);this.success.set('Technicien ajouté.');this.reload();},error:()=>{this.saving.set(false);this.error.set('Création impossible. Vérifiez que cette adresse n’est pas déjà utilisée.');}});}
+  setActive(id:string,active:boolean){this.saving.set(true);this.error.set('');this.api.setMemberActive(id,active).subscribe({next:()=>{this.saving.set(false);this.success.set(active?'Accès réactivé.':'Accès désactivé.');this.reload();},error:()=>{this.saving.set(false);this.error.set('Modification impossible.');}});}
   toggle(feature:string,enabled:boolean){this.saving.set(true);this.error.set('');this.api.setFeature(feature,enabled).subscribe({next:()=>{this.saving.set(false);this.success.set('Module mis à jour.');this.reload();},error:()=>{this.saving.set(false);this.error.set('Modification impossible.');}});}
 }

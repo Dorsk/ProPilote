@@ -14,6 +14,7 @@ import { Api } from './api';
 @if(error()){<p class="text-danger text-sm" role="alert">{{error()}}</p>}
 <button class="primary" [disabled]="busy()">{{busy()?'Patientez…':registerMode?'Créer mon espace':'Se connecter'}}</button></form>
 <a class="block text-center text-brand min-h-14 pt-4" [routerLink]="registerMode?'/login':'/register'">{{registerMode?'Déjà inscrit ? Se connecter':'Créer un compte'}}</a>
+<a class="block text-center text-brand min-h-14 pt-4" routerLink="/recherche">Vous cherchez un artisan ?</a>
 </section></main>`})
 export class AuthPage {
   private fb=inject(FormBuilder);private api=inject(Api);private router=inject(Router);

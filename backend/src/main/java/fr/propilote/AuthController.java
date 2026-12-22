@@ -42,13 +42,13 @@ public class AuthController {
         audit(org,user,"REGISTER"); return session(new SecurityConfig.Principal(user,org,"OWNER"),response);
     }
     @PostMapping("/login") @Transactional public Session login(@Valid @RequestBody Login body,HttpServletResponse response) {
-        var users=db.query("SELECT id,organization_id,password_hash,role FROM users WHERE email=?",(rs,n)->Map.of("id",rs.getObject("id",UUID.class),"org",rs.getObject("organization_id",UUID.class),"hash",rs.getString("password_hash"),"role",rs.getString("role")),body.email().trim().toLowerCase());
+        var users=db.query("SELECT id,organization_id,password_hash,role FROM users WHERE email=? AND disabled_at IS NULL",(rs,n)->Map.of("id",rs.getObject("id",UUID.class),"org",rs.getObject("organization_id",UUID.class),"hash",rs.getString("password_hash"),"role",rs.getString("role")),body.email().trim().toLowerCase());
         if(users.isEmpty() || !encoder.matches(body.password(),(String)users.getFirst().get("hash"))) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,"Identifiants invalides");
         var u=users.getFirst(); UUID org=(UUID)u.get("org"),id=(UUID)u.get("id"); audit(org,id,"LOGIN"); return session(new SecurityConfig.Principal(id,org,(String)u.get("role")),response);
     }
     @PostMapping("/refresh") @Transactional public Session refresh(@CookieValue(name="refresh_token",required=false) String raw,HttpServletResponse response) {
         if(raw==null) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,"Session expirée");
-        var rows=db.query("SELECT r.id,r.organization_id,r.user_id,u.role FROM refresh_tokens r JOIN users u ON u.id=r.user_id AND u.organization_id=r.organization_id WHERE r.token_hash=? AND r.revoked_at IS NULL AND r.expires_at>now() FOR UPDATE",(rs,n)->new Object[]{rs.getObject(1,UUID.class),rs.getObject(2,UUID.class),rs.getObject(3,UUID.class),rs.getString(4)},hash(raw));
+        var rows=db.query("SELECT r.id,r.organization_id,r.user_id,u.role FROM refresh_tokens r JOIN users u ON u.id=r.user_id AND u.organization_id=r.organization_id WHERE r.token_hash=? AND r.revoked_at IS NULL AND u.disabled_at IS NULL AND r.expires_at>now() FOR UPDATE",(rs,n)->new Object[]{rs.getObject(1,UUID.class),rs.getObject(2,UUID.class),rs.getObject(3,UUID.class),rs.getString(4)},hash(raw));
         if(rows.isEmpty()) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,"Session expirée");
         Object[] row=rows.getFirst(); db.update("UPDATE refresh_tokens SET revoked_at=now() WHERE id=?",row[0]); return session(new SecurityConfig.Principal((UUID)row[2],(UUID)row[1],(String)row[3]),response);
     }

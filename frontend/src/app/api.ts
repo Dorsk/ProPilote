@@ -6,7 +6,8 @@ export interface Session { accessToken:string; userId:string; organizationId:str
 export interface QuoteItem { description:string; quantity:number; unitPrice:number }
 export interface Quote { id:string; number:number; title:string; sourceText:string|null; customerId:string|null; jobId:string|null; status:string; totalAmount:number; vatRate:number; vatAmount:number; totalIncl:number; items:QuoteItem[] }
 export type QuoteSummary = Pick<Quote,'id'|'number'|'title'|'status'|'totalAmount'|'vatRate'|'vatAmount'|'totalIncl'>;
-export interface AdminOverview { organizationName:string; aiMonthlyQuota:number; aiUsed:number; members:{id:string;displayName:string;email:string;role:string}[]; modules:{feature:string;enabled:boolean;available:boolean}[] }
+export interface AdminOverview { organizationName:string; aiMonthlyQuota:number; aiUsed:number; members:{id:string;displayName:string;email:string;role:string;active:boolean}[]; modules:{feature:string;enabled:boolean;available:boolean}[] }
+export interface AdminActivity { emailConfigured:boolean; smsConfigured:boolean; googleConfigured:boolean; microsoftConfigured:boolean; deliveries:{channel:string;waiting:number;failed:number;sent:number}[]; journal:{action:string;actor:string|null;at:string}[]; reviews:{rating:number;comment:string|null;author:string;at:string}[] }
 export interface Customer {id:string;name:string;email:string|null;phone:string|null;address:string|null;postcode:string|null;city:string|null;followUpConsent:boolean}
 export type CustomerInput={name:string;email:string;phone:string;address:string;postcode:string;city:string;followUpConsent:boolean};
 export interface CompanyProfile {name:string;address:string|null;postcode:string|null;city:string|null;phone:string|null;contactEmail:string|null;siret:string|null;vatNumber:string|null;legalInfo:string|null;insuranceInfo:string|null;paymentTerms:string|null;quoteValidityDays:number;vatExempt:boolean}
@@ -41,6 +42,8 @@ export class Api {
   createQuote(body:{title:string;sourceText:string;customerId:string|null;jobId:string|null;vatRate:number;items:QuoteItem[]}){return this.http.post<Quote>(base+'/quotes',body);}
   updateQuote(id:string,body:{title:string;sourceText:string;customerId:string|null;jobId:string|null;vatRate:number;items:QuoteItem[]}){return this.http.put<Quote>(base+'/quotes/'+id,body);}
   extractQuote(text:string){return this.http.post<{items:QuoteItem[]}>(base+'/quotes/extract',{text});}
+  adminActivity(){return this.http.get<AdminActivity>(base+'/admin/activity');}
+  setMemberActive(id:string,active:boolean){return this.http.patch(base+'/admin/members/'+id,{active});}
   adminOverview(){return this.http.get<AdminOverview>(base+'/admin');}
   createTech(displayName:string,email:string,password:string){return this.http.post(base+'/admin/members',{displayName,email,password});}
   setFeature(feature:string,enabled:boolean){return this.http.put(base+'/admin/features/'+feature,{enabled}).pipe(tap(()=>this.flags.update(flags=>({...flags,[feature]:enabled}))));}
@@ -87,7 +90,7 @@ export const authInterceptor:HttpInterceptorFn=(req,next)=>{
   const sent=next(req.clone({setHeaders:token?{Authorization:`Bearer ${token}`}:{},withCredentials:true}));
   if(req.url.includes('/auth/refresh'))return sent;
   return sent.pipe(catchError((err:HttpErrorResponse)=>{
-    if(err.status!==401 || req.url.includes('/auth/'))return throwError(()=>err);
+    if(err.status!==401 || req.url.includes('/auth/') || req.url.startsWith('/api/client/') || req.url.startsWith('/api/public/'))return throwError(()=>err);
     return api.refresh().pipe(switchMap(s=>{api.setSession(s);return next(req.clone({setHeaders:{Authorization:`Bearer ${s.accessToken}`},withCredentials:true}));}),catchError(e=>{api.session.set(null);return throwError(()=>e);}));
   }));
 };

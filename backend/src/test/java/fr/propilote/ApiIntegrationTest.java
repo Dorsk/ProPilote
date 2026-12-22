@@ -116,7 +116,7 @@ class ApiIntegrationTest {
         send(owner,put("/api/admin/features/APPOINTMENTS"),"{\"enabled\":true}");
         StringBuilder rules=new StringBuilder();
         for(int day=1;day<=7;day++)rules.append(day>1?",":"").append("{\"weekday\":").append(day).append(",\"start\":\"09:00\",\"end\":\"12:00\"}");
-        return send(owner,put("/api/availability"),"{\"enabled\":true,\"trade\":\"Plombier\",\"slotMinutes\":60,\"minNoticeHours\":24,\"rules\":["+rules+"],\"closedDays\":[]}").get("slug").asText();
+        return send(owner,put("/api/availability"),"{\"enabled\":true,\"trades\":[\"Plombier\"],\"slotMinutes\":60,\"minNoticeHours\":24,\"rules\":["+rules+"],\"closedDays\":[]}").get("slug").asText();
     }
     private JsonNode slots(String slug) throws Exception {
         return json.readTree(mvc.perform(get("/api/public/booking/"+slug)).andExpect(status().isOk()).andReturn().getResponse().getContentAsString()).get("slots");

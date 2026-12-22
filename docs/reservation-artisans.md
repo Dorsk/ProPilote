@@ -1,6 +1,6 @@
 # Réservation d'artisans par les particuliers
 
-Statut : étape 1 codée (détail ci-dessous), étapes 2 à 4 à faire. Maquettes : https://claude.ai/artifact/WicYEX11tyNZtTTLxMENwj
+Statut : les quatre étapes sont codées ; les services externes restent à configurer. Maquettes : https://claude.ai/artifact/WicYEX11tyNZtTTLxMENwj
 
 ## Besoin
 
@@ -60,23 +60,44 @@ Commencer par une PWA (le site actuel, installable). Envelopper ensuite avec Cap
 
 L'étape 1 est utile même avec un seul artisan inscrit. L'annuaire n'a d'intérêt qu'avec assez d'artisans dans une même zone.
 
-## Étape 1 : ce qui est en place
+## Ce qui est en place
 
-- `/availability` (artisan) : activation, métier, durée, délai minimum, plages hebdomadaires, jours fermés, lien public.
-- `/r/:slug` (particulier, sans compte) : créneaux sur 28 jours, adresse avec suggestions, demande.
-- `/rdv/:token` : suivi et annulation.
-- `/bookings` (artisan) : accepter ou refuser ; après acceptation, Waze, Google Maps, appel, SMS, WhatsApp.
-- Une demande sans réponse expire après 24 heures. L'acceptation crée la fiche client et le rendez-vous.
-- E-mails avec `.ics` mis en file (`notification_outbox`), envoyés seulement si un serveur SMTP est configuré (voir `.env.example`).
+| Page | Pour qui | Contenu |
+|---|---|---|
+| `/recherche` | Particulier | Métier, adresse, jour, moment ; artisans dont la zone couvre l'adresse, créneaux sur 6 jours |
+| `/r/:slug` | Particulier | Profil, avis, créneaux sur 28 jours, demande avec photos |
+| `/rdv/:ref` | Particulier | Suivi, déplacement, annulation, réponse à un autre créneau, avis après le rendez-vous |
+| `/compte` | Particulier | Compte facultatif : ses rendez-vous, ses coordonnées, suppression du compte |
+| `/bookings` | Artisan | Accepter, refuser, proposer un autre créneau, photos, Waze, Google Maps, appel, SMS, WhatsApp |
+| `/availability` | Artisan | Plages, jours fermés, métiers, inscription à l'annuaire, rayon d'intervention |
+| `/alerts` | Artisan | E-mail, notification, SMS, agendas Google et Outlook, lien d'abonnement |
+| `/settings` | Artisan | En plus : désactivation d'un technicien, état des services, avis, journal d'activité |
 
-Décisions appliquées : confirmation par l'artisan, pas de compte particulier.
+Règles : confirmation par l'artisan ; une demande sans réponse expire après 24 heures (48 heures pour une proposition de créneau) ; rappel dans les 24 heures avant le rendez-vous.
 
-Pas encore fait par rapport aux maquettes : photos jointes, proposition d'un autre créneau, rappel la veille, déplacement d'un rendez-vous, notifications web, SMS, synchronisation d'agenda, distance.
+## À configurer (rien n'a été essayé avec les vrais services)
+
+Variables à ajouter au `.env`, modèle dans `.env.example`.
+
+| Service | Variables | Démarche |
+|---|---|---|
+| E-mail | `SPRING_MAIL_*`, `MAIL_FROM` | Compte chez un service d'envoi |
+| SMS | `SMS_API_KEY`, `SMS_SENDER` | Compte Brevo avec crédits |
+| Google Agenda | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Projet Google Cloud, API Calendar, puis vérification de l'application avant ouverture au public |
+| Outlook | `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET` | Application Microsoft Entra, permission `Calendars.ReadWrite` |
+
+Adresse de retour OAuth : `<FRONTEND_ORIGIN>/api/public/calendar/callback`. Les jetons d'agenda sont chiffrés avec une clé dérivée de `JWT_SECRET` : changer ce secret oblige à reconnecter les agendas. Les notifications du téléphone demandent un site en HTTPS (ou `localhost`).
+
+## Limites connues
+
+- Le SIRET est déclaré par l'artisan, ni lui ni l'assurance ne sont vérifiés.
+- Les avis ne sont pas modérés.
+- L'e-mail d'un compte particulier n'est pas vérifié ; il n'y a pas de mot de passe oublié.
+- Les notifications sont génériques, sans détail du rendez-vous.
+- Si Google ou Microsoft ne répond pas, les créneaux restent proposés sans tenir compte de l'agenda externe.
 
 ## À décider
 
-- Réservation à confirmer par l'artisan (proposé) ou immédiate.
-- Compte obligatoire pour le particulier, ou simple lien par e-mail (proposé).
 - Zone et métiers de lancement.
 - Fournisseur d'e-mail, puis de SMS.
 

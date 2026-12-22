@@ -2,16 +2,23 @@ import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Api } from './api';
 import { Availability, BookingApi, Rule } from './booking-api';
+import { Address, AddressSearch } from './address-search';
 
 const DAYS=['Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi','Dimanche'];
 
-@Component({standalone:true,imports:[ReactiveFormsModule],template:`
+@Component({standalone:true,imports:[ReactiveFormsModule,AddressSearch],template:`
 <main class="mx-auto max-w-3xl space-y-5 p-4">
   <div><h1 class="text-2xl font-bold text-ink">Mes disponibilités</h1><p class="text-sm text-mute">Seuls ces créneaux sont proposés aux particuliers</p></div>
   @if(link()){<section class="panel space-y-3"><h2 class="text-lg font-semibold">Mon lien de réservation</h2><a class="block break-all text-brand" [href]="link()" target="_blank">{{link()}}</a><button type="button" class="secondary" (click)="copy()">{{copied()?'Lien copié':'Copier le lien'}}</button>@if(!published()){<p class="text-sm text-mute">La page est désactivée.</p>}</section>}
   <form [formGroup]="form" (ngSubmit)="save()" class="space-y-4">
     <label class="panel flex min-h-14 items-center gap-3 font-semibold"><input type="checkbox" formControlName="enabled">Accepter les demandes en ligne</label>
-    <label class="block text-sm font-semibold">Métier affiché<input class="field mt-2" formControlName="trade" placeholder="Plombier, maçon…"></label>
+    <fieldset class="panel"><legend class="font-semibold">Mes métiers</legend><div class="grid grid-cols-2 gap-x-3">@for(t of availableTrades();track t){<label class="flex min-h-14 items-center gap-3"><input type="checkbox" [checked]="trades().includes(t)" (change)="toggleTrade(t)">{{t}}</label>}</div></fieldset>
+    <fieldset class="panel space-y-3"><legend class="font-semibold">Annuaire des particuliers</legend>
+      <label class="flex min-h-14 items-center gap-3"><input type="checkbox" formControlName="listed">Apparaître dans les recherches</label>
+      @if(!siretFilled()){<p class="text-sm text-danger">Renseignez d’abord votre SIRET dans Administration.</p>}
+      <app-address-search label="Adresse de départ (non publiée)" [value]="base().address" (typed)="base.set({address:$event,latitude:null,longitude:null})" (picked)="pickBase($event)" />
+      <label class="block text-sm font-semibold">Rayon d’intervention (km)<input class="field mt-2" type="number" min="1" max="200" formControlName="radiusKm"></label>
+    </fieldset>
     <div class="grid grid-cols-2 gap-3">
       <label class="block text-sm font-semibold">Durée (minutes)<input class="field mt-2" type="number" min="15" max="480" formControlName="slotMinutes"></label>
       <label class="block text-sm font-semibold">Délai minimum (heures)<input class="field mt-2" type="number" min="0" max="720" formControlName="minNoticeHours"></label>
@@ -35,12 +42,16 @@ const DAYS=['Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi','Dimanche'];
 export class AvailabilityPage implements OnInit {
   api=inject(Api);private bookings=inject(BookingApi);private fb=inject(FormBuilder);
   names=DAYS;loaded=signal(false);link=signal('');published=signal(false);copied=signal(false);error=signal('');success=signal('');closedDays=signal<string[]>([]);
-  form=this.fb.nonNullable.group({enabled:[false],trade:['',Validators.maxLength(60)],slotMinutes:[60,[Validators.required,Validators.min(15),Validators.max(480)]],minNoticeHours:[24,[Validators.required,Validators.min(0),Validators.max(720)]],
+  availableTrades=signal<string[]>([]);trades=signal<string[]>([]);siretFilled=signal(true);
+  base=signal<{address:string;latitude:number|null;longitude:number|null}>({address:'',latitude:null,longitude:null});
+  form=this.fb.nonNullable.group({enabled:[false],listed:[false],radiusKm:[20,[Validators.required,Validators.min(1),Validators.max(200)]],slotMinutes:[60,[Validators.required,Validators.min(15),Validators.max(480)]],minNoticeHours:[24,[Validators.required,Validators.min(0),Validators.max(720)]],
     days:this.fb.array(DAYS.map(()=>this.fb.nonNullable.group({open:[false],amStart:['09:00'],amEnd:['12:00'],pmStart:['14:00'],pmEnd:['18:00']})))});
   get days(){return this.form.controls.days;}
   ngOnInit(){this.bookings.availability().subscribe({next:a=>this.show(a),error:()=>this.error.set('Chargement impossible.')});}
   private show(a:Availability){
-    this.form.patchValue({enabled:a.enabled,trade:a.trade??'',slotMinutes:a.slotMinutes,minNoticeHours:a.minNoticeHours});
+    this.availableTrades.set(a.availableTrades);this.trades.set(a.trades);this.siretFilled.set(a.siretFilled);
+    this.base.set({address:a.baseAddress??'',latitude:a.latitude,longitude:a.longitude});
+    this.form.patchValue({enabled:a.enabled,listed:a.listed,radiusKm:a.radiusKm,slotMinutes:a.slotMinutes,minNoticeHours:a.minNoticeHours});
     if(a.slug){
       this.days.controls.forEach((group,index)=>{
         const rules=a.rules.filter(r=>r.weekday===index+1);
@@ -51,6 +62,8 @@ export class AvailabilityPage implements OnInit {
     }
     this.published.set(a.enabled);this.closedDays.set(a.closedDays);this.loaded.set(true);
   }
+  toggleTrade(t:string){this.trades.update(all=>all.includes(t)?all.filter(x=>x!==t):[...all,t]);}
+  pickBase(a:Address){this.base.set({address:a.label,latitude:a.latitude,longitude:a.longitude});}
   close(day:string){if(day&&!this.closedDays().includes(day))this.closedDays.set([...this.closedDays(),day].sort());}
   reopen(day:string){this.closedDays.set(this.closedDays().filter(d=>d!==day));}
   frenchDate(day:string){return new Date(day+'T12:00').toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric'});}
@@ -68,7 +81,7 @@ export class AvailabilityPage implements OnInit {
       }
     }
     this.error.set('');
-    this.bookings.saveAvailability({enabled:v.enabled,trade:v.trade,slotMinutes:v.slotMinutes,minNoticeHours:v.minNoticeHours,rules,closedDays:this.closedDays()}).subscribe({
+    this.bookings.saveAvailability({enabled:v.enabled,trades:this.trades(),listed:v.listed,radiusKm:v.radiusKm,baseAddress:this.base().address,latitude:this.base().latitude,longitude:this.base().longitude,slotMinutes:v.slotMinutes,minNoticeHours:v.minNoticeHours,rules,closedDays:this.closedDays()}).subscribe({
       next:a=>{this.show(a);this.success.set('Disponibilités enregistrées.');},error:e=>this.error.set(e.error?.detail||'Enregistrement impossible.')});
   }
 }
