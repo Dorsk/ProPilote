@@ -30,11 +30,14 @@ Get-Content -LiteralPath (Join-Path $root '.env') | ForEach-Object {
 }
 $logs = Join-Path $backend 'logs'
 New-Item -ItemType Directory -Force -Path $logs | Out-Null
-$process = Start-Process -FilePath $java -ArgumentList @('-jar', $jar) -WorkingDirectory $backend -Environment @{
+$environment = @{
     DB_URL=$config['DB_URL']; DB_USER=$config['DB_USER']; DB_PASSWORD=$config['DB_PASSWORD'];
     JWT_SECRET=$config['JWT_SECRET']; FRONTEND_ORIGIN=$config['FRONTEND_ORIGIN'];
     COOKIE_SECURE=$config['COOKIE_SECURE']; AI_MODE=$config['AI_MODE']; UPLOAD_DIR=$config['UPLOAD_DIR']
-} -WindowStyle Hidden -RedirectStandardOutput (Join-Path $logs 'backend.out.log') -RedirectStandardError (Join-Path $logs 'backend.err.log') -PassThru
+}
+# E-mails facultatifs : variables SPRING_MAIL_* et MAIL_FROM du .env.
+foreach ($key in $config.Keys) { if ($key -like 'SPRING_MAIL_*' -or $key -eq 'MAIL_FROM') { $environment[$key] = $config[$key] } }
+$process = Start-Process -FilePath $java -ArgumentList @('-jar', $jar) -WorkingDirectory $backend -Environment $environment -WindowStyle Hidden -RedirectStandardOutput (Join-Path $logs 'backend.out.log') -RedirectStandardError (Join-Path $logs 'backend.err.log') -PassThru
 $process.Id | Set-Content -LiteralPath $pidFile
 for ($attempt=0; $attempt -lt 40; $attempt++) {
     try {

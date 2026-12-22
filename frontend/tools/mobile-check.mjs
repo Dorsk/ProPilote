@@ -14,10 +14,10 @@ try {
     const page = await context.newPage();
     await page.route('**/api/**', async route => {
       const path = new URL(route.request().url()).pathname;
-      const data = path.endsWith('/auth/refresh') ? session : path.endsWith('/features') ? flags.map(feature=>({feature,enabled:true})) : path.endsWith('/admin') ? {organizationName:'Entreprise test',aiMonthlyQuota:100,aiUsed:0,members:[],modules:[]} : path.endsWith('/quotes/'+quoteId) ? quote : [];
+      const data = path.endsWith('/auth/refresh') ? session : path.endsWith('/public/booking/demo') ? {name:'Entreprise test',trade:'Plombier',city:'Lyon',slotMinutes:60,slots:[{startsAt:'2027-01-14T15:00:00+01:00',endsAt:'2027-01-14T16:00:00+01:00'}]} : path.endsWith('/public/bookings/demo') ? {artisan:'Entreprise test',artisanPhone:'0600000000',startsAt:'2027-01-14T15:00:00+01:00',status:'PENDING',address:'12 rue Exemple, 69003 Lyon'} : path.endsWith('/bookings') ? [{id:'b1',startsAt:'2027-01-14T15:00:00+01:00',endsAt:'2027-01-14T16:00:00+01:00',status:'ACCEPTED',name:'Camille',postcode:'69003',city:'Lyon',description:'Fuite',expiresAt:'2027-01-13T15:00:00+01:00',address:'12 rue Exemple',accessNotes:'2e étage',phone:'06 00 00 00 00',email:'camille@example.test'}] : path.endsWith('/availability') ? {slug:'demo',enabled:true,trade:'Plombier',slotMinutes:60,minNoticeHours:24,rules:[{weekday:1,start:'09:00:00',end:'12:00:00'}],closedDays:['2027-01-20']} : path.endsWith('/features') ? flags.map(feature=>({feature,enabled:true})) : path.endsWith('/admin') ? {organizationName:'Entreprise test',aiMonthlyQuota:100,aiUsed:0,members:[],modules:[]} : path.endsWith('/quotes/'+quoteId) ? quote : [];
       await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(data)});
     });
-    for (const path of ['/login','/dashboard','/quotes/new',`/quotes/${quoteId}/edit`,'/appointments','/inventory','/receipts','/settings']) {
+    for (const path of ['/login','/dashboard','/quotes/new',`/quotes/${quoteId}/edit`,'/appointments','/customers','/jobs','/inventory','/receipts','/settings','/bookings','/availability','/r/demo','/rdv/demo']) {
       await page.goto('http://localhost:4200'+path,{waitUntil:'networkidle'});
       const metrics = await page.evaluate(() => ({viewport:innerWidth,scrollWidth:document.documentElement.scrollWidth}));
       if(metrics.scrollWidth>metrics.viewport)throw new Error(`${width}px ${path}: horizontal overflow ${metrics.scrollWidth}px`);
@@ -26,6 +26,7 @@ try {
         await page.screenshot({path:join(tmpdir(),`propilote-mobile-${width}-quote.png`),fullPage:true});
       }
       if(path.endsWith('/edit') && !(await page.getByRole('heading',{name:'Modifier le devis'}).isVisible()))throw new Error(`${width}px: quote editing did not load`);
+      if(path==='/r/demo'||path==='/bookings') await page.screenshot({path:join(tmpdir(),`propilote-mobile-${width}-${path==='/bookings'?'bookings':'public'}.png`),fullPage:true});
       if(path==='/dashboard') {
         const home = page.locator('nav[aria-label="Navigation mobile"] a[aria-label="Accueil"]');
         const color = await home.evaluate(element=>getComputedStyle(element).color);
@@ -40,6 +41,6 @@ try {
       }
     }
     await context.close();
-    process.stdout.write(`${width}px: login, dashboard, quote creation/editing, planning, stock, receipts, admin and sheets OK\n`);
+    process.stdout.write(`${width}px: login, dashboard, quote creation/editing, planning, customers, jobs, stock, receipts, admin, online booking and sheets OK\n`);
   }
 } finally { await browser.close(); }

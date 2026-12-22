@@ -1,10 +1,11 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Api, AdminOverview } from './api';
+import { CompanyProfileForm } from './company-profile-form';
 
 const labels:Record<string,string>={QUOTES:'Devis',PRE_DIAGNOSTICS:'Pré-diagnostic',APPOINTMENTS:'Planning',FOLLOW_UPS:'Relances devis',MISSED_CALLS:'Appels manqués',MATERIAL_RECEIPTS:'Tickets matériaux',INVENTORY:'Stock',DOCUMENT_SUMMARIES:'Synthèse CCTP',HANDOVER_REPORTS:'PV de réception',MAINTENANCE_REMINDERS:'Entretiens annuels',PAYMENT_REMINDERS:'Litiges et impayés'};
 
-@Component({standalone:true,imports:[ReactiveFormsModule],template:`
+@Component({standalone:true,imports:[ReactiveFormsModule,CompanyProfileForm],template:`
 <main class="p-4 max-w-3xl mx-auto space-y-5">
   <div><h1 class="text-2xl font-bold text-ink">Administration</h1><p class="text-sm text-mute">Équipe, modules et consommation IA</p></div>
   @if(error()){<p role="alert" class="text-sm text-danger">{{error()}}</p>}
@@ -12,6 +13,7 @@ const labels:Record<string,string>={QUOTES:'Devis',PRE_DIAGNOSTICS:'Pré-diagnos
   @if(loading()){<p class="panel text-mute">Chargement…</p>}
   @if(data();as info){
     <section class="panel"><h2 class="text-lg font-semibold">{{info.organizationName}}</h2><p class="text-sm text-mute">Quota IA ce mois : {{info.aiUsed}} / {{info.aiMonthlyQuota}} requêtes</p></section>
+    <app-company-profile-form (saved)="reload()" />
     <section class="space-y-3"><h2 class="text-lg font-semibold">Équipe</h2>
       @for(member of info.members;track member.id){<div class="panel"><div class="font-semibold">{{member.displayName}} <span class="text-sm text-mute">· {{member.role}}</span></div><div class="text-sm text-mute">{{member.email}}</div></div>}
       <form class="panel space-y-4" [formGroup]="form" (ngSubmit)="addTech()"><h3 class="font-semibold">Ajouter un technicien</h3>

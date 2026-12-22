@@ -14,6 +14,7 @@ import { filter } from 'rxjs';
       @if(api.flags()['QUOTES']){<a routerLink="/quotes" routerLinkActive="bg-bg !text-brand" class="min-h-14 rounded-2xl p-4 text-ink">Devis</a>}
       @if(api.flags()['PRE_DIAGNOSTICS']){<a routerLink="/pre-diagnostics" routerLinkActive="bg-bg !text-brand" class="min-h-14 rounded-2xl p-4 text-ink">Pré-diagnostics</a>}
       @if(api.flags()['APPOINTMENTS']){<a routerLink="/appointments" routerLinkActive="bg-bg !text-brand" class="min-h-14 rounded-2xl p-4 text-ink">Planning</a>}
+      @if(api.flags()['APPOINTMENTS']){<a routerLink="/bookings" routerLinkActive="bg-bg !text-brand" class="min-h-14 rounded-2xl p-4 text-ink">Demandes en ligne</a><a routerLink="/availability" routerLinkActive="bg-bg !text-brand" class="min-h-14 rounded-2xl p-4 text-ink">Disponibilités</a>}
       @if(api.flags()['INVENTORY']){<a routerLink="/inventory" routerLinkActive="bg-bg !text-brand" class="min-h-14 rounded-2xl p-4 text-ink">Stock</a>}
       @if(api.flags()['MATERIAL_RECEIPTS']){<a routerLink="/receipts" routerLinkActive="bg-bg !text-brand" class="min-h-14 rounded-2xl p-4 text-ink">Tickets matériaux</a>}
       @if(api.flags()['DOCUMENT_SUMMARIES']){<a routerLink="/documents" routerLinkActive="bg-bg !text-brand" class="min-h-14 rounded-2xl p-4 text-ink">Dossiers et CCTP</a>}
@@ -64,6 +65,7 @@ import { filter } from 'rxjs';
           @if(api.flags()['QUOTES']){<a routerLink="/quotes" (click)="closeSheets()" class="mobile-sheet-link">Devis</a>}
           @if(api.flags()['PRE_DIAGNOSTICS']){<a routerLink="/pre-diagnostics" (click)="closeSheets()" class="mobile-sheet-link">Pré-diagnostics</a>}
           @if(api.flags()['APPOINTMENTS']){<a routerLink="/appointments" (click)="closeSheets()" class="mobile-sheet-link">Planning</a>}
+          @if(api.flags()['APPOINTMENTS']){<a routerLink="/bookings" (click)="closeSheets()" class="mobile-sheet-link">Demandes en ligne</a><a routerLink="/availability" (click)="closeSheets()" class="mobile-sheet-link">Disponibilités</a>}
           @if(api.flags()['INVENTORY']){<a routerLink="/inventory" (click)="closeSheets()" class="mobile-sheet-link">Stock</a>}
           @if(api.flags()['MATERIAL_RECEIPTS']){<a routerLink="/receipts" (click)="closeSheets()" class="mobile-sheet-link">Tickets matériaux</a>}
           @if(api.flags()['DOCUMENT_SUMMARIES']){<a routerLink="/documents" (click)="closeSheets()" class="mobile-sheet-link">Dossiers et CCTP</a>}

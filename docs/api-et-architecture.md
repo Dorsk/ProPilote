@@ -84,3 +84,9 @@ Les routes ci-dessous restent une spécification lorsqu'elles ne sont pas listé
 | Impayés | `GET/POST /api/payment-reminders` | `PaymentReminder{customerId,quoteId?,amountDue,dueAt,level,status}` |
 
 Chaque service futur doit recevoir l'organisation depuis le contexte authentifié, filtrer toutes les lectures et écritures par cet identifiant et contrôler le flag avant l'accès. Les routes publiques utilisent uniquement un jeton aléatoire haché en base, avec expiration, limitation de débit et accès restreint au pré-diagnostic associé.
+
+## Profil d'entreprise, clients et chantiers
+
+- `GET/PUT /api/admin/profile` (`OWNER`) : coordonnées et mentions reprises sur le PDF des devis.
+- `GET /api/customers?q=` : recherche ; `PUT /api/customers/{id}` : modification (retirer le consentement annule les relances en attente).
+- `PUT /api/jobs/{id}` : `{title,address,status}`, statut `OPEN`, `IN_PROGRESS`, `DONE` ou `CANCELLED`.

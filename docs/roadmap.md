@@ -24,10 +24,16 @@
 - [x] PV de réception : checklist, jusqu'à trois photos, signature canvas et export PDF authentifié.
 - [x] Navigation smartphone : barre basse avec icônes sous 640 px, menu complet et actions rapides en feuilles tactiles, marges de sécurité système.
 
+## Réservation en ligne
+
+- [x] Étape 1 : plages de disponibilité, page de réservation publique par artisan, acceptation/refus, itinéraires, e-mails avec `.ics` en file d'envoi.
+- [ ] Configurer un serveur SMTP et vérifier la réception réelle des e-mails.
+- [ ] Étapes 2 à 4 (annuaire, agendas, SMS) : voir [reservation-artisans.md](reservation-artisans.md).
+
 ## P0 — Rendre le socle fiable avant de l'étendre
 
 - [ ] Terminer les tests de bout en bout avec le front et automatiser les vérifications. Un test API réel avec PostgreSQL 19 isolé a validé migration, inscription, clients, devis, PDF, isolation entre deux organisations, stock, planning et refus d'accès admin pour `TECH`.
-- [ ] Ajouter des tests d'intégration PostgreSQL pour les accès multi-tenant, les rôles `OWNER`/`TECH`, les contraintes SQL et les refresh tokens concurrents.
+- [ ] Étendre les tests d'intégration PostgreSQL (rôles, contraintes SQL, refresh tokens concurrents, autres modules). L'isolation entre organisations (clients, chantiers, devis), le refus d'accès admin à `TECH`, l'usage unique du refresh token et le contenu du PDF sont couverts.
 - [ ] Compléter la validation des champs et les erreurs métier, puis traiter les collisions d'e-mail sans erreur 500.
 - [ ] Mettre une limitation de débit partagée en production, avec protection de la connexion par compte et IP. Le filtre actuel est en mémoire par instance.
 - [ ] Ajouter une vraie procédure de mot de passe oublié : jeton à durée courte, envoi d'e-mail et révocation des sessions.
@@ -38,10 +44,10 @@
 
 ## P1 — Finir le module pilote Devis
 
-- [ ] Compléter la modification, suppression/anonymisation et recherche des clients et chantiers. Création et liste sont disponibles.
+- [ ] Ajouter la suppression/anonymisation des clients (durée de conservation des devis à décider avant). Création, modification et recherche des clients et chantiers sont disponibles.
 - [x] Édition des devis brouillons et des lignes, calculs HT/TVA/TTC et numérotation par organisation.
-- [ ] Ajouter les mentions obligatoires des devis et vérifier les règles applicables avant une utilisation commerciale.
-- [ ] Finaliser le PDF : aperçu, pagination avancée et mentions. L'export actuel affiche le numéro et les totaux HT/TVA/TTC avec audit.
+- [ ] Faire vérifier les mentions des devis avant une utilisation commerciale. Les coordonnées, le SIRET, la TVA, l'assurance, la validité et les conditions de paiement se saisissent dans Administration et apparaissent sur le PDF.
+- [ ] Finaliser le PDF : aperçu, logo, et figer le contenu d'un devis envoyé (il est aujourd'hui régénéré avec les informations actuelles de l'entreprise et du client).
 - [x] Cycle de statuts : brouillon, envoyé, accepté, refusé ; contrôles de transition.
 - [ ] Extraction IA réelle avec sortie JSON validée côté serveur, gestion des erreurs et des quotas.
 - [ ] États vide, chargement, erreur et accessibilité WCAG AA vérifiés sur tous les écrans du pilote.

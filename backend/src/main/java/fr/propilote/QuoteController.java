@@ -69,7 +69,11 @@ public class QuoteController {
         db.update("DELETE FROM quote_items WHERE organization_id=? AND quote_id=?",org(),id);writeItems(id,input.items());return get(id);
     }
     @GetMapping(value="/{id}/pdf",produces=MediaType.APPLICATION_PDF_VALUE) public ResponseEntity<byte[]> pdf(@PathVariable UUID id) throws java.io.IOException {
-        Quote quote=get(id);String organization=db.queryForObject("SELECT name FROM organizations WHERE id=?",String.class,org());byte[] content=pdf.render(quote,organization);
+        Quote quote=get(id);
+        var clients=db.query("SELECT c.name,c.address,c.postcode,c.city,c.email,c.phone FROM quotes q LEFT JOIN jobs j ON j.organization_id=q.organization_id AND j.id=q.job_id JOIN customers c ON c.organization_id=q.organization_id AND c.id=COALESCE(q.customer_id,j.customer_id) WHERE q.organization_id=? AND q.id=?",(rs,n)->new QuotePdfService.Client(rs.getString(1),rs.getString(2),rs.getString(3),rs.getString(4),rs.getString(5),rs.getString(6)),org(),id);
+        var worksites=db.queryForList("SELECT j.address FROM quotes q JOIN jobs j ON j.organization_id=q.organization_id AND j.id=q.job_id WHERE q.organization_id=? AND q.id=?",String.class,org(),id);
+        var issuedOn=db.queryForObject("SELECT created_at FROM quotes WHERE organization_id=? AND id=?",java.time.OffsetDateTime.class,org(),id).atZoneSameInstant(java.time.ZoneId.of("Europe/Paris")).toLocalDate();
+        byte[] content=pdf.render(quote,OrganizationProfileController.load(db,org()),clients.isEmpty()?null:clients.getFirst(),worksites.isEmpty()?null:worksites.getFirst(),issuedOn);
         db.update("INSERT INTO audit_logs(organization_id,actor_user_id,action,subject_type,subject_id) VALUES (?,?, 'QUOTE_PDF_EXPORT','QUOTE',?)",org(),SecurityConfig.current().userId(),id);
         return ResponseEntity.ok().contentType(MediaType.APPLICATION_PDF).header("Content-Disposition","attachment; filename=devis-"+quote.number()+".pdf").body(content);
     }

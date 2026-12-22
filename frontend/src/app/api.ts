@@ -7,9 +7,11 @@ export interface QuoteItem { description:string; quantity:number; unitPrice:numb
 export interface Quote { id:string; number:number; title:string; sourceText:string|null; customerId:string|null; jobId:string|null; status:string; totalAmount:number; vatRate:number; vatAmount:number; totalIncl:number; items:QuoteItem[] }
 export type QuoteSummary = Pick<Quote,'id'|'number'|'title'|'status'|'totalAmount'|'vatRate'|'vatAmount'|'totalIncl'>;
 export interface AdminOverview { organizationName:string; aiMonthlyQuota:number; aiUsed:number; members:{id:string;displayName:string;email:string;role:string}[]; modules:{feature:string;enabled:boolean;available:boolean}[] }
-export interface Customer {id:string;name:string;email:string|null;phone:string|null;postcode:string|null;city:string|null;followUpConsent:boolean}
+export interface Customer {id:string;name:string;email:string|null;phone:string|null;address:string|null;postcode:string|null;city:string|null;followUpConsent:boolean}
+export type CustomerInput={name:string;email:string;phone:string;address:string;postcode:string;city:string;followUpConsent:boolean};
+export interface CompanyProfile {name:string;address:string|null;postcode:string|null;city:string|null;phone:string|null;contactEmail:string|null;siret:string|null;vatNumber:string|null;legalInfo:string|null;insuranceInfo:string|null;paymentTerms:string|null;quoteValidityDays:number;vatExempt:boolean}
 export interface Job {id:string;customerId:string;title:string;status:string;address:string|null}
-export interface Appointment {id:string;customerId:string;jobId:string|null;startsAt:string;endsAt:string;postcode:string|null;city:string|null;status:string}
+export interface Appointment {id:string;customerId:string;jobId:string|null;startsAt:string;endsAt:string;postcode:string|null;city:string|null;status:string;address:string|null}
 export interface InventoryItem {id:string;name:string;sku:string|null;location:'TRUCK'|'DEPOT';quantity:number;lowStockThreshold:number;lowStock:boolean}
 export interface MaintenanceReminder {id:string;customerId:string;jobId:string|null;dueAt:string;recurrenceMonths:number;status:string}
 export interface PaymentReminder {id:string;customerId:string;quoteId:string|null;amountDue:number;dueAt:string;level:number;status:string}
@@ -42,10 +44,14 @@ export class Api {
   adminOverview(){return this.http.get<AdminOverview>(base+'/admin');}
   createTech(displayName:string,email:string,password:string){return this.http.post(base+'/admin/members',{displayName,email,password});}
   setFeature(feature:string,enabled:boolean){return this.http.put(base+'/admin/features/'+feature,{enabled}).pipe(tap(()=>this.flags.update(flags=>({...flags,[feature]:enabled}))));}
-  customers(){return this.http.get<Customer[]>(base+'/customers');}
-  createCustomer(body:{name:string;email:string;phone:string;postcode:string;city:string;followUpConsent:boolean}){return this.http.post<Customer>(base+'/customers',body);}
+  customers(q=''){return this.http.get<Customer[]>(base+'/customers',{params:q?{q}:{}});}
+  updateCustomer(id:string,body:CustomerInput){return this.http.put<Customer>(base+'/customers/'+id,body);}
+  companyProfile(){return this.http.get<CompanyProfile>(base+'/admin/profile');}
+  saveCompanyProfile(body:CompanyProfile){return this.http.put<CompanyProfile>(base+'/admin/profile',body);}
+  createCustomer(body:CustomerInput){return this.http.post<Customer>(base+'/customers',body);}
   jobs(){return this.http.get<Job[]>(base+'/jobs');}
   createJob(body:{customerId:string;title:string;address:string}){return this.http.post<Job>(base+'/jobs',body);}
+  updateJob(id:string,body:{title:string;address:string;status:string}){return this.http.put<Job>(base+'/jobs/'+id,body);}
   appointments(){return this.http.get<Appointment[]>(base+'/appointments');}
   createAppointment(body:{customerId:string;startsAt:string;endsAt:string;postcode:string;city:string}){return this.http.post<Appointment>(base+'/appointments',body);}
   inventory(location:'TRUCK'|'DEPOT'){return this.http.get<InventoryItem[]>(base+'/inventory/items',{params:{location}});}

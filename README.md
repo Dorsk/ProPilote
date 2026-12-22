@@ -24,6 +24,8 @@ Sur ce poste Windows, `./scripts/restart-backend.ps1` reconstruit le JAR, lit le
 
 Le front est conçu pour téléphone : navigation basse à icônes sous 640 px, menu complet et bouton `+` pour les actions rapides. `npm run test:mobile` vérifie les principaux écrans à 360 et 390 px avec Edge en mode headless ; `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` permet de choisir un autre navigateur Chromium.
 
+`mvn test` lance les tests unitaires. Les tests d'intégration de l'API ne s'exécutent que si `TEST_DB_URL` et `TEST_DB_USER` (et au besoin `TEST_DB_PASSWORD`) désignent une base PostgreSQL **jetable** : ils y écrivent des données.
+
 Le cookie de rafraîchissement doit être `Secure=true` en production derrière HTTPS. Le proxy Angular évite de placer l'API sur une origine différente en développement.
 
 ## État de cette livraison
