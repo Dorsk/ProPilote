@@ -76,7 +76,8 @@ public class SecurityConfig {
         private record Window(long minute,int count) {}
         private final java.util.concurrent.ConcurrentHashMap<String,Window> attempts=new java.util.concurrent.ConcurrentHashMap<>();
         @Override protected void doFilterInternal(HttpServletRequest request,HttpServletResponse response,FilterChain chain) throws ServletException,IOException {
-            String path=request.getRequestURI();if(path.startsWith("/api/auth/")||path.startsWith("/api/public/")||path.equals("/api/client/login")||path.equals("/api/client/register")){
+            String path=request.getRequestURI();if(path.equals("/api/public/stripe/webhook")){chain.doFilter(request,response);return;}
+            if(path.startsWith("/api/auth/")||path.startsWith("/api/public/")||path.equals("/api/client/login")||path.equals("/api/client/register")){
                 long minute=System.currentTimeMillis()/60000;String key=request.getRemoteAddr()+":"+path;
                 Window w=attempts.compute(key,(k,old)->old==null||old.minute()!=minute?new Window(minute,1):new Window(minute,old.count()+1));
                 if(w.count()>20){response.sendError(429,"Trop de requêtes");return;}

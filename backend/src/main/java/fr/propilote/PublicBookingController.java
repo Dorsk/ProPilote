@@ -68,11 +68,13 @@ public class PublicBookingController {
             throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,"Trois demandes sont déjà en attente pour cette adresse e-mail");
         String token=Tokens.random();
         Instant start=slot.startsAt().toInstant(),deadline=deadline(start,ANSWER_DELAY);
+        UUID client=clients.current(http).orElse(null),booking=UUID.randomUUID();
         try{
-            db.update("INSERT INTO bookings(organization_id,starts_at,ends_at,name,email,phone,address,postcode,city,access_notes,description,token_hash,expires_at,client_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-                    org,slot.startsAt(),slot.endsAt(),request.name().trim(),email,request.phone().trim(),request.address().trim(),request.postcode().trim(),request.city().trim(),request.accessNotes(),request.description().trim(),
-                    Tokens.hash(token),deadline.atOffset(ZoneOffset.UTC),clients.current(http).orElse(null));
+            db.update("INSERT INTO bookings(id,organization_id,starts_at,ends_at,name,email,phone,address,postcode,city,access_notes,description,token_hash,expires_at,client_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                    booking,org,slot.startsAt(),slot.endsAt(),request.name().trim(),email,request.phone().trim(),request.address().trim(),request.postcode().trim(),request.city().trim(),request.accessNotes(),request.description().trim(),
+                    Tokens.hash(token),deadline.atOffset(ZoneOffset.UTC),client);
         }catch(DataIntegrityViolationException ex){throw new ResponseStatusException(HttpStatus.CONFLICT,"Ce créneau n'est plus disponible");}
+        ActivityLog.context(http,org,null,client,booking);
         String when=BookingService.describe(start);
         notifications.queueForOwners(org,"Nouvelle demande de rendez-vous","Demande pour "+when+".\nRépondez avant "+BookingService.describe(deadline)+" : "+origin+"/bookings",null);
         notifications.queue(org,email,"Votre demande de rendez-vous","Votre demande pour "+when+" est transmise à l'artisan.\nSuivre, déplacer ou annuler : "+origin+"/rdv/"+token,null);
@@ -153,6 +155,7 @@ public class PublicBookingController {
         if(rows.isEmpty())throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Rendez-vous introuvable");
         var row=rows.getFirst();
         bookings.expire((UUID)row.get("organization_id"));
+        ActivityLog.context(http,(UUID)row.get("organization_id"),null,clients.current(http).orElse(null),(UUID)row.get("id"));
         row.put("status",db.queryForObject("SELECT status FROM bookings WHERE id=?",String.class,row.get("id")));
         return row;
     }

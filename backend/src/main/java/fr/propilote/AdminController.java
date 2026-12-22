@@ -21,9 +21,8 @@ public class AdminController {
     public record Member(UUID id,String displayName,String email,String role,boolean active) {}
     public record Activation(boolean active) {}
     public record Delivery(String channel,long waiting,long failed,long sent) {}
-    public record Entry(String action,String actor,java.time.OffsetDateTime at) {}
     public record Review(int rating,String comment,String author,java.time.OffsetDateTime at) {}
-    public record Activity(boolean emailConfigured,boolean smsConfigured,boolean googleConfigured,boolean microsoftConfigured,List<Delivery> deliveries,List<Entry> journal,List<Review> reviews) {}
+    public record Activity(boolean emailConfigured,boolean smsConfigured,boolean googleConfigured,boolean microsoftConfigured,List<Delivery> deliveries,List<Review> reviews) {}
     public record Module(String feature,boolean enabled,boolean available) {}
     public record Overview(String organizationName,int aiMonthlyQuota,int aiUsed,List<Member> members,List<Module> modules) {}
     public record CreateTech(@NotBlank String displayName,@Email @NotBlank String email,@Size(min=12) String password) {}
@@ -78,11 +77,9 @@ public class AdminController {
         UUID org=owner().organizationId();
         var deliveries=db.query("SELECT channel,count(*) FILTER (WHERE sent_at IS NULL AND attempts<5),count(*) FILTER (WHERE sent_at IS NULL AND attempts>=5),count(*) FILTER (WHERE sent_at IS NOT NULL) FROM notification_outbox WHERE organization_id=? GROUP BY channel ORDER BY channel",
                 (rs,n)->new Delivery(rs.getString(1),rs.getLong(2),rs.getLong(3),rs.getLong(4)),org);
-        var journal=db.query("SELECT a.action,u.display_name,a.created_at FROM audit_logs a LEFT JOIN users u ON u.id=a.actor_user_id WHERE a.organization_id=? ORDER BY a.created_at DESC LIMIT 30",
-                (rs,n)->new Entry(rs.getString(1),rs.getString(2),rs.getObject(3,java.time.OffsetDateTime.class)),org);
         var reviews=db.query("SELECT r.rating,r.comment,b.name,r.created_at FROM reviews r JOIN bookings b ON b.id=r.booking_id WHERE r.organization_id=? ORDER BY r.created_at DESC LIMIT 20",
                 (rs,n)->new Review(rs.getInt(1),rs.getString(2),rs.getString(3),rs.getObject(4,java.time.OffsetDateTime.class)),org);
-        return new Activity(notifications.emailConfigured(),notifications.smsConfigured(),calendars.configured("google"),calendars.configured("microsoft"),deliveries,journal,reviews);
+        return new Activity(notifications.emailConfigured(),notifications.smsConfigured(),calendars.configured("google"),calendars.configured("microsoft"),deliveries,reviews);
     }
 
     @PutMapping("/features/{feature}") @Transactional public Module setFeature(@PathVariable String feature,@RequestBody FlagChange change) {

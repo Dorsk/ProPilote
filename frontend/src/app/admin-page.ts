@@ -3,17 +3,20 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Api, AdminOverview } from './api';
 import { CompanyProfileForm } from './company-profile-form';
 import { AdminActivityPanel } from './admin-activity';
+import { AdminLogPanel } from './admin-log';
+import { BillingPanel } from './billing-panel';
 
 const labels:Record<string,string>={QUOTES:'Devis',PRE_DIAGNOSTICS:'Pré-diagnostic',APPOINTMENTS:'Planning',FOLLOW_UPS:'Relances devis',MISSED_CALLS:'Appels manqués',MATERIAL_RECEIPTS:'Tickets matériaux',INVENTORY:'Stock',DOCUMENT_SUMMARIES:'Synthèse CCTP',HANDOVER_REPORTS:'PV de réception',MAINTENANCE_REMINDERS:'Entretiens annuels',PAYMENT_REMINDERS:'Litiges et impayés'};
 
-@Component({standalone:true,imports:[ReactiveFormsModule,CompanyProfileForm,AdminActivityPanel],template:`
+@Component({standalone:true,imports:[ReactiveFormsModule,CompanyProfileForm,AdminActivityPanel,AdminLogPanel,BillingPanel],template:`
 <main class="p-4 max-w-3xl mx-auto space-y-5">
-  <div><h1 class="text-2xl font-bold text-ink">Administration</h1><p class="text-sm text-mute">Équipe, modules et consommation IA</p></div>
+  <div><h1 class="text-2xl font-bold text-ink">Administration</h1><p class="text-sm text-mute">Abonnement, équipe, modules et journal d’activité</p></div>
   @if(error()){<p role="alert" class="text-sm text-danger">{{error()}}</p>}
   @if(success()){<p role="status" class="text-sm text-ink">{{success()}}</p>}
   @if(loading()){<p class="panel text-mute">Chargement…</p>}
   @if(data();as info){
     <section class="panel"><h2 class="text-lg font-semibold">{{info.organizationName}}</h2><p class="text-sm text-mute">Quota IA ce mois : {{info.aiUsed}} / {{info.aiMonthlyQuota}} requêtes</p></section>
+    <app-billing-panel />
     <app-company-profile-form (saved)="reload()" />
     <section class="space-y-3"><h2 class="text-lg font-semibold">Équipe</h2>
       @for(member of info.members;track member.id){<div class="panel"><div class="font-semibold">{{member.displayName}} <span class="text-sm text-mute">· {{member.role}}</span></div><div class="text-sm text-mute">{{member.email}}{{member.active?'':' · désactivé'}}</div>@if(member.role==='TECH'){<button type="button" class="secondary mt-2" (click)="setActive(member.id,!member.active)" [disabled]="saving()">{{member.active?'Désactiver l’accès':'Réactiver l’accès'}}</button>}</div>}
@@ -31,6 +34,7 @@ const labels:Record<string,string>={QUOTES:'Devis',PRE_DIAGNOSTICS:'Pré-diagnos
       </div>}
     </section>
     <app-admin-activity />
+    <app-admin-log />
   }
 </main>`})
 export class AdminPage implements OnInit {

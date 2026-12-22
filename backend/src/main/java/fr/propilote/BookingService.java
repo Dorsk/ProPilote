@@ -23,14 +23,15 @@ public class BookingService {
     private static final DateTimeFormatter WHEN=DateTimeFormatter.ofPattern("EEEE d MMMM 'à' HH:mm",Locale.FRANCE);
     public record Slot(OffsetDateTime startsAt,OffsetDateTime endsAt) {}
     private record Period(Instant start,Instant end) {boolean overlaps(Instant from,Instant to){return start.isBefore(to)&&end.isAfter(from);}}
-    private final JdbcTemplate db;private final CalendarService calendars;private final NotificationService notifications;private final String origin;
-    BookingService(JdbcTemplate db,CalendarService calendars,NotificationService notifications,@Value("${app.frontend-origin}") String origin){this.db=db;this.calendars=calendars;this.notifications=notifications;this.origin=origin;}
+    private final JdbcTemplate db;private final CalendarService calendars;private final NotificationService notifications;private final String origin;private final ActivityLog activity;
+    BookingService(ActivityLog activity,JdbcTemplate db,CalendarService calendars,NotificationService notifications,@Value("${app.frontend-origin}") String origin){this.activity=activity;this.db=db;this.calendars=calendars;this.notifications=notifications;this.origin=origin;}
 
     static String describe(Instant instant){return WHEN.format(instant.atZone(ZONE));}
 
     /** Une demande restée sans réponse libère son créneau. */
     void expire(UUID organizationId){
-        db.update("UPDATE bookings SET status='EXPIRED' WHERE organization_id=? AND status IN ('PENDING','PROPOSED') AND expires_at<=now()",organizationId);
+        db.queryForList("UPDATE bookings SET status='EXPIRED' WHERE organization_id=? AND status IN ('PENDING','PROPOSED') AND expires_at<=now() RETURNING id",UUID.class,organizationId)
+                .forEach(id->activity.system(organizationId,"SYSTEM expired",id));
     }
 
     private List<Period> busy(UUID organizationId){
@@ -116,6 +117,7 @@ public class BookingService {
             notifications.queueForClient((UUID)row.get("organization_id"),(String)row.get("email"),(String)row.get("phone"),"Rappel de votre rendez-vous",
                     "Rappel : "+row.get("artisan")+" vient "+describe(((java.sql.Timestamp)row.get("starts_at")).toInstant())+". Pour annuler ou déplacer, utilisez le lien de suivi reçu par e-mail.",null);
             db.update("UPDATE bookings SET reminded_at=now() WHERE id=?",row.get("id"));
+            activity.system((UUID)row.get("organization_id"),"SYSTEM reminder",(UUID)row.get("id"));
         }
     }
 }

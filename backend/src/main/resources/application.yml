@@ -32,6 +32,12 @@ app:
     api-key: ${SMS_API_KEY:}
     sender: ${SMS_SENDER:ProPilote}
     url: ${SMS_URL:https://api.brevo.com/v3/transactionalSMS/send}
+  platform-admin-emails: ${PLATFORM_ADMIN_EMAILS:}
+  stripe:
+    secret-key: ${STRIPE_SECRET_KEY:}
+    webhook-secret: ${STRIPE_WEBHOOK_SECRET:}
+    price-id: ${STRIPE_PRICE_ID:}
+    api-url: https://api.stripe.com
   calendar:
     google:
       client-id: ${GOOGLE_CLIENT_ID:}

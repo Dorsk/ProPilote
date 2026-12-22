@@ -32,6 +32,15 @@
 - [ ] Vérifier le SIRET et l'assurance avant inscription à l'annuaire, modérer les avis, faire valider les obligations de plateforme et l'information RGPD.
 - [ ] Vérification d'e-mail et mot de passe oublié pour les particuliers.
 
+## Journal d'activité et abonnement
+
+- [x] Toutes les actions réussies tracées (pro, client, automatique), filtres par origine, fonctionnalité et période, export CSV. Route à ajouter au catalogue de `ActivityLog` à chaque nouvelle fonction.
+- [x] Vue de toutes les entreprises pour l'exploitant : `PLATFORM_ADMIN_EMAILS` (comptes existants au démarrage).
+- [x] Abonnement Stripe (paiement, portail, webhook signé), testé avec un serveur simulé.
+- [ ] Créer le compte Stripe, fixer le tarif, essayer avec les clés de test (`STRIPE_*`).
+- [ ] Décider de l'essai gratuit et de ce qui est bloqué sans abonnement (rien aujourd'hui).
+- [ ] Choisir la durée de conservation du journal (aucune purge aujourd'hui).
+
 ## P0 — Rendre le socle fiable avant de l'étendre
 
 - [ ] Terminer les tests de bout en bout avec le front et automatiser les vérifications. Un test API réel avec PostgreSQL 19 isolé a validé migration, inscription, clients, devis, PDF, isolation entre deux organisations, stock, planning et refus d'accès admin pour `TECH`.

@@ -1,5 +1,6 @@
 package fr.propilote;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
@@ -31,7 +32,7 @@ public class AuthController {
     private final JdbcTemplate db; private final BCryptPasswordEncoder encoder; private final SecurityConfig.JwtService jwt; private final boolean secure;
     private final SecureRandom random=new SecureRandom();
     AuthController(JdbcTemplate db,BCryptPasswordEncoder encoder,SecurityConfig.JwtService jwt,@Value("${app.cookie-secure}") boolean secure) { this.db=db;this.encoder=encoder;this.jwt=jwt;this.secure=secure; }
-    @PostMapping("/register") @Transactional public Session register(@Valid @RequestBody Register body,HttpServletResponse response) {
+    @PostMapping("/register") @Transactional public Session register(@Valid @RequestBody Register body,HttpServletRequest request,HttpServletResponse response) {
         String email=body.email().trim().toLowerCase();
         if(db.queryForObject("SELECT count(*) FROM users WHERE email=?",Integer.class,email)>0) throw new ResponseStatusException(HttpStatus.CONFLICT,"Adresse déjà utilisée");
         UUID org=UUID.randomUUID(),user=UUID.randomUUID();
@@ -39,12 +40,12 @@ public class AuthController {
         db.update("INSERT INTO users(id,organization_id,email,password_hash,display_name,role) VALUES (?,?,?,?,?,'OWNER')",user,org,email,encoder.encode(body.password()),body.displayName().trim());
         for(String flag:new String[]{"QUOTES","PRE_DIAGNOSTICS","APPOINTMENTS","FOLLOW_UPS","MISSED_CALLS","MATERIAL_RECEIPTS","INVENTORY","DOCUMENT_SUMMARIES","HANDOVER_REPORTS","MAINTENANCE_REMINDERS","PAYMENT_REMINDERS"})
             db.update("INSERT INTO organization_feature_flags(organization_id,feature,enabled) VALUES (?,?,?)",org,flag,flag.equals("QUOTES"));
-        audit(org,user,"REGISTER"); return session(new SecurityConfig.Principal(user,org,"OWNER"),response);
+        audit(org,user,"REGISTER"); ActivityLog.context(request,org,user,null,null); return session(new SecurityConfig.Principal(user,org,"OWNER"),response);
     }
-    @PostMapping("/login") @Transactional public Session login(@Valid @RequestBody Login body,HttpServletResponse response) {
+    @PostMapping("/login") @Transactional public Session login(@Valid @RequestBody Login body,HttpServletRequest request,HttpServletResponse response) {
         var users=db.query("SELECT id,organization_id,password_hash,role FROM users WHERE email=? AND disabled_at IS NULL",(rs,n)->Map.of("id",rs.getObject("id",UUID.class),"org",rs.getObject("organization_id",UUID.class),"hash",rs.getString("password_hash"),"role",rs.getString("role")),body.email().trim().toLowerCase());
         if(users.isEmpty() || !encoder.matches(body.password(),(String)users.getFirst().get("hash"))) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,"Identifiants invalides");
-        var u=users.getFirst(); UUID org=(UUID)u.get("org"),id=(UUID)u.get("id"); audit(org,id,"LOGIN"); return session(new SecurityConfig.Principal(id,org,(String)u.get("role")),response);
+        var u=users.getFirst(); UUID org=(UUID)u.get("org"),id=(UUID)u.get("id"); audit(org,id,"LOGIN"); ActivityLog.context(request,org,id,null,null); return session(new SecurityConfig.Principal(id,org,(String)u.get("role")),response);
     }
     @PostMapping("/refresh") @Transactional public Session refresh(@CookieValue(name="refresh_token",required=false) String raw,HttpServletResponse response) {
         if(raw==null) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,"Session expirée");
@@ -52,7 +53,8 @@ public class AuthController {
         if(rows.isEmpty()) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,"Session expirée");
         Object[] row=rows.getFirst(); db.update("UPDATE refresh_tokens SET revoked_at=now() WHERE id=?",row[0]); return session(new SecurityConfig.Principal((UUID)row[2],(UUID)row[1],(String)row[3]),response);
     }
-    @PostMapping("/logout") @Transactional public void logout(@CookieValue(name="refresh_token",required=false) String raw,HttpServletResponse response) {
+    @PostMapping("/logout") @Transactional public void logout(@CookieValue(name="refresh_token",required=false) String raw,HttpServletRequest request,HttpServletResponse response) {
+        if(raw!=null) db.queryForList("SELECT organization_id,user_id FROM refresh_tokens WHERE token_hash=?",hash(raw)).forEach(r->ActivityLog.context(request,(UUID)r.get("organization_id"),(UUID)r.get("user_id"),null,null));
         if(raw!=null) db.update("UPDATE refresh_tokens SET revoked_at=now() WHERE token_hash=?",hash(raw)); cookie(response,"",Duration.ZERO);
     }
     private Session session(SecurityConfig.Principal p,HttpServletResponse response) {

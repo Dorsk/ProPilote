@@ -46,31 +46,34 @@ public class ClientController {
         return current(request).orElseThrow(()->new ResponseStatusException(HttpStatus.UNAUTHORIZED,"Connexion requise"));
     }
 
-    @PostMapping("/register") @Transactional public Account register(@Valid @RequestBody Register body,HttpServletResponse response){
+    @PostMapping("/register") @Transactional public Account register(@Valid @RequestBody Register body,HttpServletRequest request,HttpServletResponse response){
         String email=body.email().trim().toLowerCase();
         UUID id=UUID.randomUUID();
         int created=db.update("INSERT INTO client_accounts(id,email,password_hash,name) VALUES (?,?,?,?) ON CONFLICT (email) DO NOTHING",id,email,encoder.encode(body.password()),body.name().trim());
         if(created==0)throw new ResponseStatusException(HttpStatus.CONFLICT,"Adresse déjà utilisée");
-        open(id,response);return account(id);
+        ActivityLog.context(request,null,null,id,null);open(id,response);return account(id);
     }
-    @PostMapping("/login") @Transactional public Account login(@Valid @RequestBody Login body,HttpServletResponse response){
+    @PostMapping("/login") @Transactional public Account login(@Valid @RequestBody Login body,HttpServletRequest request,HttpServletResponse response){
         var rows=db.queryForList("SELECT id,password_hash FROM client_accounts WHERE email=?",body.email().trim().toLowerCase());
         if(rows.isEmpty()||!encoder.matches(body.password(),(String)rows.getFirst().get("password_hash")))throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,"Identifiants invalides");
-        UUID id=(UUID)rows.getFirst().get("id");open(id,response);return account(id);
+        UUID id=(UUID)rows.getFirst().get("id");ActivityLog.context(request,null,null,id,null);open(id,response);return account(id);
     }
     @PostMapping("/logout") @Transactional public void logout(HttpServletRequest request,HttpServletResponse response){
-        current(request).ifPresent(id->db.update("DELETE FROM client_sessions WHERE client_id=?",id));
+        current(request).ifPresent(id->{ActivityLog.context(request,null,null,id,null);db.update("DELETE FROM client_sessions WHERE client_id=?",id);});
         cookie(response,"",Duration.ZERO);
     }
     @GetMapping("/me") public Account me(HttpServletRequest request){return account(required(request));}
     @PutMapping("/me") @Transactional public Account update(@Valid @RequestBody Profile body,HttpServletRequest request){
         UUID id=required(request);
+        ActivityLog.context(request,null,null,id,null);
         db.update("UPDATE client_accounts SET name=?,phone=?,address=?,postcode=?,city=? WHERE id=?",body.name().trim(),body.phone(),body.address(),body.postcode(),body.city(),id);
         return account(id);
     }
     /** Suppression du compte : les rendez-vous restent chez les artisans, sans lien avec le compte. */
     @DeleteMapping("/me") @Transactional public void delete(HttpServletRequest request,HttpServletResponse response){
-        db.update("DELETE FROM client_accounts WHERE id=?",required(request));
+        UUID id=required(request);
+        ActivityLog.context(request,null,null,id,null);
+        db.update("DELETE FROM client_accounts WHERE id=?",id);
         cookie(response,"",Duration.ZERO);
     }
     @GetMapping("/bookings") public List<Booking> bookings(HttpServletRequest request){

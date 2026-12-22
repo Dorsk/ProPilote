@@ -36,7 +36,7 @@ $environment = @{
     COOKIE_SECURE=$config['COOKIE_SECURE']; AI_MODE=$config['AI_MODE']; UPLOAD_DIR=$config['UPLOAD_DIR']
 }
 # E-mails facultatifs : variables SPRING_MAIL_* et MAIL_FROM du .env.
-foreach ($key in $config.Keys) { if ($key -like 'SPRING_MAIL_*' -or $key -like 'SMS_*' -or $key -like 'GOOGLE_CLIENT_*' -or $key -like 'MICROSOFT_CLIENT_*' -or $key -eq 'MAIL_FROM') { $environment[$key] = $config[$key] } }
+foreach ($key in $config.Keys) { if ($key -like 'SPRING_MAIL_*' -or $key -like 'SMS_*' -or $key -like 'GOOGLE_CLIENT_*' -or $key -like 'MICROSOFT_CLIENT_*' -or $key -like 'STRIPE_*' -or $key -eq 'PLATFORM_ADMIN_EMAILS' -or $key -eq 'MAIL_FROM') { $environment[$key] = $config[$key] } }
 $process = Start-Process -FilePath $java -ArgumentList @('-jar', $jar) -WorkingDirectory $backend -Environment $environment -WindowStyle Hidden -RedirectStandardOutput (Join-Path $logs 'backend.out.log') -RedirectStandardError (Join-Path $logs 'backend.err.log') -PassThru
 $process.Id | Set-Content -LiteralPath $pidFile
 for ($attempt=0; $attempt -lt 40; $attempt++) {

@@ -221,6 +221,7 @@ class FullBookingIntegrationTest {
         call(body(as(artisan,patch("/api/admin/members/"+id)),"{\"active\":false}"),200);
         call(get("/api/customers").header("Authorization","Bearer "+tech),403);
         call(body(post("/api/auth/login"),login),401);
-        assertTrue(call(as(artisan,get("/api/admin/activity")),200).get("journal").size()>0);
+        assertTrue(call(as(artisan,get("/api/admin/log")),200).get("total").asInt()>0);
+        call(get("/api/admin/log").header("Authorization","Bearer "+tech),403);
     }
 }

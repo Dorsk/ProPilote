@@ -7,7 +7,11 @@ export interface QuoteItem { description:string; quantity:number; unitPrice:numb
 export interface Quote { id:string; number:number; title:string; sourceText:string|null; customerId:string|null; jobId:string|null; status:string; totalAmount:number; vatRate:number; vatAmount:number; totalIncl:number; items:QuoteItem[] }
 export type QuoteSummary = Pick<Quote,'id'|'number'|'title'|'status'|'totalAmount'|'vatRate'|'vatAmount'|'totalIncl'>;
 export interface AdminOverview { organizationName:string; aiMonthlyQuota:number; aiUsed:number; members:{id:string;displayName:string;email:string;role:string;active:boolean}[]; modules:{feature:string;enabled:boolean;available:boolean}[] }
-export interface AdminActivity { emailConfigured:boolean; smsConfigured:boolean; googleConfigured:boolean; microsoftConfigured:boolean; deliveries:{channel:string;waiting:number;failed:number;sent:number}[]; journal:{action:string;actor:string|null;at:string}[]; reviews:{rating:number;comment:string|null;author:string;at:string}[] }
+export interface AdminActivity { emailConfigured:boolean; smsConfigured:boolean; googleConfigured:boolean; microsoftConfigured:boolean; deliveries:{channel:string;waiting:number;failed:number;sent:number}[]; reviews:{rating:number;comment:string|null;author:string;at:string}[] }
+export interface ActivityEntry {at:string;actorType:'PRO'|'CLIENT'|'SYSTEM';actor:string;feature:string;featureLabel:string;label:string;organization:string|null}
+export interface ActivityLogPage {entries:ActivityEntry[];total:number;pageSize:number;features:{code:string;label:string}[];platform:boolean}
+export interface Company {name:string;status:string|null;periodEnd:string|null;users:number;createdAt:string}
+export interface Billing {configured:boolean;status:string|null;periodEnd:string|null;manageable:boolean}
 export interface Customer {id:string;name:string;email:string|null;phone:string|null;address:string|null;postcode:string|null;city:string|null;followUpConsent:boolean}
 export type CustomerInput={name:string;email:string;phone:string;address:string;postcode:string;city:string;followUpConsent:boolean};
 export interface CompanyProfile {name:string;address:string|null;postcode:string|null;city:string|null;phone:string|null;contactEmail:string|null;siret:string|null;vatNumber:string|null;legalInfo:string|null;insuranceInfo:string|null;paymentTerms:string|null;quoteValidityDays:number;vatExempt:boolean}
@@ -42,6 +46,11 @@ export class Api {
   createQuote(body:{title:string;sourceText:string;customerId:string|null;jobId:string|null;vatRate:number;items:QuoteItem[]}){return this.http.post<Quote>(base+'/quotes',body);}
   updateQuote(id:string,body:{title:string;sourceText:string;customerId:string|null;jobId:string|null;vatRate:number;items:QuoteItem[]}){return this.http.put<Quote>(base+'/quotes/'+id,body);}
   extractQuote(text:string){return this.http.post<{items:QuoteItem[]}>(base+'/quotes/extract',{text});}
+  activityLog(filters:Record<string,string>,page:number){return this.http.get<ActivityLogPage>(base+'/admin/log',{params:{...filters,page}});}
+  exportActivityLog(filters:Record<string,string>){return this.http.get(base+'/admin/log/export',{params:filters,responseType:'blob'});}
+  companies(){return this.http.get<Company[]>(base+'/admin/companies');}
+  billing(){return this.http.get<Billing>(base+'/billing');}
+  billingRedirect(page:'checkout'|'portal'){return this.http.post<{url:string}>(base+'/billing/'+page,{});}
   adminActivity(){return this.http.get<AdminActivity>(base+'/admin/activity');}
   setMemberActive(id:string,active:boolean){return this.http.patch(base+'/admin/members/'+id,{active});}
   adminOverview(){return this.http.get<AdminOverview>(base+'/admin');}
