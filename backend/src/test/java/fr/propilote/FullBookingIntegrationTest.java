@@ -117,6 +117,7 @@ class FullBookingIntegrationTest {
         JsonNode found=call(get("/api/public/directory").param("trade","Plombier").param("lat",""+here).param("lon","4.85"),200);
         assertEquals(1,found.size());
         assertEquals(plumber.slug(),found.get(0).get("slug").asText());
+        assertEquals(Math.round(here*100)/100.0,found.get(0).get("latitude").asDouble(),"position publique arrondie");
         call(get("/api/public/directory").param("trade","Inconnu").param("lat","0").param("lon","0"),400);
     }
 

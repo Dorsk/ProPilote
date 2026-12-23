@@ -10,6 +10,10 @@ import { Api } from './api';
   <div class="grid grid-cols-2 gap-3"><label class="block text-sm font-semibold">Code postal<input class="field mt-2" formControlName="postcode"></label><label class="block text-sm font-semibold">Ville<input class="field mt-2" formControlName="city"></label></div>
   <label class="block text-sm font-semibold">Téléphone<input class="field mt-2" formControlName="phone"></label>
   <label class="block text-sm font-semibold">E-mail de contact<input class="field mt-2" type="email" formControlName="contactEmail"></label>
+  <fieldset class="space-y-4"><legend class="text-sm font-semibold">Copie des devis envoyés par e-mail</legend><p class="text-sm text-mute">Le client voit ces adresses en copie.</p>
+    <label class="block text-sm font-semibold">Votre e-mail personnel<input class="field mt-2" type="email" formControlName="ownerEmail"><span class="mt-1 block font-normal text-mute">Laissé vide : l’adresse de votre compte.</span></label>
+    <label class="block text-sm font-semibold">E-mail de facturation de l’entreprise<input class="field mt-2" type="email" formControlName="billingEmail"></label>
+  </fieldset>
   <label class="block text-sm font-semibold">SIRET (14 chiffres)<input class="field mt-2" inputmode="numeric" formControlName="siret"></label>
   <label class="block text-sm font-semibold">N° de TVA intracommunautaire<input class="field mt-2" formControlName="vatNumber"></label>
   <label class="block text-sm font-semibold">Forme juridique, capital, RCS ou répertoire des métiers<input class="field mt-2" formControlName="legalInfo"></label>
@@ -24,7 +28,7 @@ import { Api } from './api';
 export class CompanyProfileForm implements OnInit {
   private api=inject(Api);private fb=inject(FormBuilder);
   saved=output<void>();loaded=signal(false);error=signal('');success=signal('');
-  form=this.fb.nonNullable.group({name:['',Validators.required],address:[''],postcode:[''],city:[''],phone:[''],contactEmail:['',Validators.email],siret:['',Validators.pattern(/^(\s*\d){14}\s*$/)],vatNumber:[''],legalInfo:[''],insuranceInfo:[''],paymentTerms:[''],quoteValidityDays:[30,[Validators.required,Validators.min(1),Validators.max(365)]],vatExempt:[false]});
+  form=this.fb.nonNullable.group({name:['',Validators.required],address:[''],postcode:[''],city:[''],phone:[''],contactEmail:['',Validators.email],siret:['',Validators.pattern(/^(\s*\d){14}\s*$/)],vatNumber:[''],legalInfo:[''],insuranceInfo:[''],paymentTerms:[''],quoteValidityDays:[30,[Validators.required,Validators.min(1),Validators.max(365)]],vatExempt:[false],ownerEmail:['',Validators.email],billingEmail:['',Validators.email]});
   ngOnInit(){this.api.companyProfile().subscribe({next:p=>{this.form.patchValue(Object.fromEntries(Object.entries(p).map(([k,v])=>[k,v??''])));this.loaded.set(true);},error:()=>this.error.set('Impossible de charger les informations.')});}
   save(){
     this.success.set('');

@@ -62,6 +62,10 @@ class DashboardQuoteIntegrationTest {
         assertEquals(1,call(get("/api/dashboard").header("Authorization",token)).get("draftQuotes").asInt());
         call(body(patch("/api/quotes/"+quote+"/status"),"{\"status\":\"SENT\"}").header("Authorization",token));
         byte[] sent=raw(get("/api/quotes/"+quote+"/pdf").header("Authorization",token),200);
+        // Sans serveur d'e-mail, l'envoi est refusé ; la liste reste lisible.
+        raw(body(post("/api/quotes/"+quote+"/email"),"{\"email\":\"client@example.test\"}").header("Authorization",token),503);
+        assertFalse(call(get("/api/quotes/email").header("Authorization",token)).get("configured").asBoolean());
+        assertEquals(1,call(get("/api/quotes").header("Authorization",token)).size());
         assertTrue(text(sent).contains("Ancien Nom"));
         call(body(put("/api/customers/"+customer),"{\"name\":\"Nouveau Nom\"}").header("Authorization",token));
         assertArrayEquals(sent,raw(get("/api/quotes/"+quote+"/pdf").header("Authorization",token),200));

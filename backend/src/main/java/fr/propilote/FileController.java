@@ -17,10 +17,11 @@ public class FileController {
     FileController(JdbcTemplate db,TenantAccess access,StorageService storage){this.db=db;this.access=access;this.storage=storage;}
     @PostMapping(consumes=MediaType.MULTIPART_FORM_DATA_VALUE) public FileInfo upload(@RequestPart("file") MultipartFile file) throws IOException {
         UUID org=access.org(),id=UUID.randomUUID();String path=storage.store(org,file);
+        long size=storage.load(org,path).length;// les images sont réduites à l'enregistrement
         String mime=path.endsWith(".pdf")?"application/pdf":path.endsWith(".jpg")?"image/jpeg":"image/png";
-        try{db.update("INSERT INTO stored_files(id,organization_id,uploaded_by,storage_path,mime_type,size_bytes) VALUES (?,?,?,?,?,?)",id,org,SecurityConfig.current().userId(),path,mime,file.getSize());}
+        try{db.update("INSERT INTO stored_files(id,organization_id,uploaded_by,storage_path,mime_type,size_bytes) VALUES (?,?,?,?,?,?)",id,org,SecurityConfig.current().userId(),path,mime,size);}
         catch(RuntimeException ex){storage.delete(org,path);throw ex;}
-        return new FileInfo(id,mime,file.getSize());
+        return new FileInfo(id,mime,size);
     }
     @GetMapping("/{id}") public ResponseEntity<byte[]> download(@PathVariable UUID id) throws IOException {
         var rows=db.query("SELECT storage_path,mime_type FROM stored_files WHERE organization_id=? AND id=?",(rs,n)->new String[]{rs.getString(1),rs.getString(2)},access.org(),id);

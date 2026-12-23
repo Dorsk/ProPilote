@@ -23,6 +23,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -47,6 +48,15 @@ public class NotificationService {
     boolean emailConfigured(){return mail.getIfAvailable()!=null;}
     boolean smsConfigured(){return !smsKey.isBlank();}
 
+    /** Envoi immédiat d'une pièce jointe : l'expéditeur attend de savoir si le message est parti. */
+    void sendDocument(String to,List<String> copies,String replyTo,String subject,String body,String fileName,byte[] pdf) throws Exception {
+        JavaMailSender sender=mail.getObject();
+        var message=sender.createMimeMessage();
+        var helper=new MimeMessageHelper(message,true,"UTF-8");
+        helper.setFrom(from);helper.setTo(to);helper.setCc(copies.toArray(String[]::new));helper.setReplyTo(replyTo);helper.setSubject(subject);helper.setText(body);
+        helper.addAttachment(fileName,new ByteArrayResource(pdf),"application/pdf");
+        sender.send(message);
+    }
     public void queue(UUID organizationId,String recipient,String subject,String body,String calendar){
         insert(organizationId,"EMAIL",recipient,subject,body,calendar);
     }

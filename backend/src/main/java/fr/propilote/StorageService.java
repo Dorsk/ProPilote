@@ -8,10 +8,6 @@ import org.springframework.http.HttpStatus;
 import java.io.IOException;
 import java.nio.file.*;
 import java.util.UUID;
-import java.io.ByteArrayInputStream;
-import javax.imageio.ImageIO;
-import javax.imageio.ImageReader;
-import javax.imageio.stream.ImageInputStream;
 import org.apache.pdfbox.Loader;
 
 public interface StorageService {
@@ -32,10 +28,7 @@ public interface StorageService {
         else throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Type de fichier non autorisé");
         try {
             if(type.equals("pdf")) {try(var document=Loader.loadPDF(bytes)){if(document.getNumberOfPages()<1)throw new IOException("Empty PDF");}}
-            else try(ImageInputStream input=ImageIO.createImageInputStream(new ByteArrayInputStream(bytes))){
-                var readers=ImageIO.getImageReaders(input);if(!readers.hasNext())throw new IOException("Invalid image");
-                ImageReader reader=readers.next();try{reader.setInput(input);long pixels=(long)reader.getWidth(0)*reader.getHeight(0);if(pixels<1||pixels>25_000_000)throw new IOException("Image dimensions out of range");}finally{reader.dispose();}
-            }
+            else {var image=ImageCompressor.compress(bytes,type);bytes=image.bytes();type=image.extension();}
         } catch(Exception ex){throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Fichier illisible ou invalide");}
         Path dir=root.resolve(organizationId.toString());Files.createDirectories(dir);Path target=dir.resolve(UUID.randomUUID()+"."+type);
         Files.write(target,bytes,StandardOpenOption.CREATE_NEW);return root.relativize(target).toString().replace('\\','/');

@@ -45,7 +45,7 @@ public class ActivityLog implements HandlerInterceptor {
         add("CUSTOMERS","POST /api/customers","Client ajouté","PUT /api/customers/{id}","Client modifié");
         add("JOBS","POST /api/jobs","Chantier ajouté","PUT /api/jobs/{id}","Chantier modifié");
         add("QUOTES","POST /api/quotes","Devis créé","PUT /api/quotes/{id}","Devis modifié","PATCH /api/quotes/{id}/status","Statut de devis modifié","POST /api/quotes/extract","Devis préparé par l'IA",
-                "GET /api/quotes/{id}/pdf","PDF de devis téléchargé");
+                "GET /api/quotes/{id}/pdf","PDF de devis téléchargé","POST /api/quotes/{id}/email","Devis envoyé par e-mail");
         add("INVENTORY","POST /api/inventory/items","Article ajouté","POST /api/inventory/items/{id}/movements","Mouvement de stock");
         add("PRE_DIAGNOSTICS","POST /api/pre-diagnostics","Lien de pré-diagnostic créé","POST /api/public/pre-diagnostics/{token}","Pré-diagnostic envoyé","GET /api/pre-diagnostics/{id}/photos/{index}","Photo consultée");
         add("MATERIAL_RECEIPTS","POST /api/material-receipts","Ticket enregistré");

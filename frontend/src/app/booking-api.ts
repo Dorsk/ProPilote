@@ -1,10 +1,12 @@
+import { switchMap } from 'rxjs';
+import { shrinkImages } from './shrink-image';
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 
 export interface Slot { startsAt:string; endsAt:string }
 export interface Review { author:string; rating:number; comment:string|null; createdAt:string }
 export interface BookingPageData { name:string; trades:string[]; city:string|null; slotMinutes:number; rating:number|null; reviewCount:number; reviews:Review[]; slots:Slot[] }
-export interface Artisan { slug:string; name:string; trades:string[]; city:string|null; distanceKm:number; rating:number|null; reviewCount:number; slots:Slot[] }
+export interface Artisan { slug:string; name:string; trades:string[]; city:string|null; distanceKm:number; latitude:number; longitude:number; rating:number|null; reviewCount:number; slots:Slot[] }
 export interface BookingRequest { startsAt:string; name:string; email:string; phone:string; address:string; postcode:string; city:string; accessNotes:string; description:string }
 export interface Tracking { artisan:string; artisanPhone:string|null; artisanSlug:string; startsAt:string; status:string; address:string; photoCount:number; canReview:boolean; rating:number|null }
 export interface Booking { id:string; startsAt:string; endsAt:string; status:string; name:string; postcode:string; city:string; description:string; expiresAt:string; address:string|null; accessNotes:string|null; phone:string|null; email:string|null; photoCount:number }
@@ -34,7 +36,7 @@ export class BookingApi {
   cancel(ref:string){return this.http.post<Tracking>(this.ref(ref)+'/cancel',{});}
   confirm(ref:string){return this.http.post<Tracking>(this.ref(ref)+'/confirm',{});}
   reschedule(ref:string,startsAt:string){return this.http.post<Tracking>(this.ref(ref)+'/reschedule',{startsAt});}
-  addPhotos(ref:string,files:File[]){const data=new FormData();for(const file of files)data.append('photos',file);return this.http.post<Tracking>(this.ref(ref)+'/photos',data);}
+  addPhotos(ref:string,files:File[]){return shrinkImages(files).pipe(switchMap(photos=>{const data=new FormData();for(const photo of photos)data.append('photos',photo);return this.http.post<Tracking>(this.ref(ref)+'/photos',data);}));}
   review(ref:string,rating:number,comment:string){return this.http.post<Tracking>(this.ref(ref)+'/review',{rating,comment});}
 
   me(){return this.http.get<ClientAccount>('/api/client/me');}

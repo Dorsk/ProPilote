@@ -14,7 +14,7 @@ export class AddressSearch implements OnDestroy {
   suggestions=signal<Address[]>([]);private timer?:ReturnType<typeof setTimeout>;private current='';
   type(text:string){
     this.typed.emit(text);this.current=text.trim();clearTimeout(this.timer);
-    if(this.current.length<5){this.suggestions.set([]);return;}
+    if(this.current.length<3){this.suggestions.set([]);return;}
     const query=this.current;
     this.timer=setTimeout(async()=>{
       try{

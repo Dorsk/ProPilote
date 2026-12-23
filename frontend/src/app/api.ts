@@ -1,3 +1,4 @@
+import { shrinkImages } from './shrink-image';
 import { Injectable, inject, signal } from '@angular/core';
 import { HttpClient, HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
 import { Router } from '@angular/router';
@@ -5,7 +6,7 @@ import { catchError, switchMap, tap, throwError } from 'rxjs';
 export interface Session { accessToken:string; userId:string; organizationId:string; role:'OWNER'|'TECH' }
 export interface QuoteItem { description:string; quantity:number; unitPrice:number }
 export interface Quote { id:string; number:number; title:string; sourceText:string|null; customerId:string|null; jobId:string|null; status:string; totalAmount:number; vatRate:number; vatAmount:number; totalIncl:number; items:QuoteItem[] }
-export type QuoteSummary = Pick<Quote,'id'|'number'|'title'|'status'|'totalAmount'|'vatRate'|'vatAmount'|'totalIncl'>;
+export type QuoteSummary = Pick<Quote,'id'|'number'|'title'|'status'|'totalAmount'|'vatRate'|'vatAmount'|'totalIncl'> & { clientEmail:string|null };
 export interface AdminOverview { organizationName:string; aiMonthlyQuota:number; aiUsed:number; members:{id:string;displayName:string;email:string;role:string;active:boolean}[]; modules:{feature:string;enabled:boolean;available:boolean}[] }
 export interface AdminActivity { emailConfigured:boolean; smsConfigured:boolean; googleConfigured:boolean; microsoftConfigured:boolean; deliveries:{channel:string;waiting:number;failed:number;sent:number}[]; reviews:{rating:number;comment:string|null;author:string;at:string}[] }
 export interface ActivityEntry {at:string;actorType:'PRO'|'CLIENT'|'SYSTEM';actor:string;feature:string;featureLabel:string;label:string;organization:string|null}
@@ -15,7 +16,7 @@ export interface Billing {configured:boolean;status:string|null;periodEnd:string
 export interface Dashboard {pendingBookings:number|null;visits:{startsAt:string;customer:string;place:string}[]|null;draftQuotes:number|null;sentQuotes:{count:number;total:number}|null;unpaid:{count:number;total:number}|null;followUpsDue:number|null;lowStock:number|null;setup:{code:string;done:boolean}[]}
 export interface Customer {id:string;name:string;email:string|null;phone:string|null;address:string|null;postcode:string|null;city:string|null;followUpConsent:boolean}
 export type CustomerInput={name:string;email:string;phone:string;address:string;postcode:string;city:string;followUpConsent:boolean};
-export interface CompanyProfile {name:string;address:string|null;postcode:string|null;city:string|null;phone:string|null;contactEmail:string|null;siret:string|null;vatNumber:string|null;legalInfo:string|null;insuranceInfo:string|null;paymentTerms:string|null;quoteValidityDays:number;vatExempt:boolean}
+export interface CompanyProfile {name:string;address:string|null;postcode:string|null;city:string|null;phone:string|null;contactEmail:string|null;siret:string|null;vatNumber:string|null;legalInfo:string|null;insuranceInfo:string|null;paymentTerms:string|null;quoteValidityDays:number;vatExempt:boolean;ownerEmail:string|null;billingEmail:string|null}
 export interface Job {id:string;customerId:string;title:string;status:string;address:string|null}
 export interface Appointment {id:string;customerId:string;jobId:string|null;startsAt:string;endsAt:string;postcode:string|null;city:string|null;status:string;address:string|null}
 export interface InventoryItem {id:string;name:string;sku:string|null;location:'TRUCK'|'DEPOT';quantity:number;lowStockThreshold:number;lowStock:boolean}
@@ -42,6 +43,8 @@ export class Api {
   logout(){this.http.post(base+'/auth/logout',{}, {withCredentials:true}).subscribe();this.session.set(null);this.flags.set({});this.router.navigateByUrl('/login');}
   quotes(){return this.http.get<QuoteSummary[]>(base+'/quotes');}
   quote(id:string){return this.http.get<Quote>(base+'/quotes/'+id);}
+  quoteMailing(){return this.http.get<{configured:boolean;copies:string[]}>(base+'/quotes/email');}
+  emailQuote(id:string,email:string){return this.http.post<Quote>(base+'/quotes/'+id+'/email',{email});}
   quotePdf(id:string){return this.http.get(base+'/quotes/'+id+'/pdf',{responseType:'blob'});}
   changeQuoteStatus(id:string,status:'SENT'|'ACCEPTED'|'REJECTED'){return this.http.patch<Quote>(base+'/quotes/'+id+'/status',{status});}
   createQuote(body:{title:string;sourceText:string;customerId:string|null;jobId:string|null;vatRate:number;items:QuoteItem[]}){return this.http.post<Quote>(base+'/quotes',body);}
@@ -83,7 +86,7 @@ export class Api {
   followUps(){return this.http.get<FollowUp[]>(base+'/follow-ups');}
   missedCalls(){return this.http.get<MissedCall[]>(base+'/missed-calls');}
   createMissedCall(body:{customerId:string|null;callerPhone:string;calledAt:string;transcription:string;summary:string}){return this.http.post<MissedCall>(base+'/missed-calls',body);}
-  uploadFile(file:File){const data=new FormData();data.append('file',file);return this.http.post<StoredFile>(base+'/files',data);}
+  uploadFile(file:File){return shrinkImages([file]).pipe(switchMap(([photo])=>{const data=new FormData();data.append('file',photo);return this.http.post<StoredFile>(base+'/files',data);}));}
   downloadFile(id:string){return this.http.get(base+'/files/'+id,{responseType:'blob'});}
   materialReceipts(){return this.http.get<MaterialReceipt[]>(base+'/material-receipts');}
   createMaterialReceipt(body:{fileId:string;jobId:string|null;totalAmount:number|null}){return this.http.post<MaterialReceipt>(base+'/material-receipts',body);}
@@ -91,7 +94,7 @@ export class Api {
   createPreDiagnostic(body:{customerId:string|null;jobId:string|null}){return this.http.post<PreDiagnosticLink>(base+'/pre-diagnostics',body);}
   preDiagnosticPhoto(id:string,index:number){return this.http.get(base+'/pre-diagnostics/'+id+'/photos/'+index,{responseType:'blob'});}
   publicPreDiagnosticStatus(token:string){return this.http.get<{available:boolean}>(base+'/public/pre-diagnostics/'+token);}
-  submitPreDiagnostic(token:string,description:string,photos:File[]){const data=new FormData();data.append('description',description);for(const photo of photos)data.append('photos',photo);return this.http.post(base+'/public/pre-diagnostics/'+token,data);}
+  submitPreDiagnostic(token:string,description:string,photos:File[]){return shrinkImages(photos).pipe(switchMap(small=>{const data=new FormData();data.append('description',description);for(const photo of small)data.append('photos',photo);return this.http.post(base+'/public/pre-diagnostics/'+token,data);}));}
   documentSummaries(){return this.http.get<DocumentSummary[]>(base+'/document-summaries');}
   createDocumentSummary(body:{jobId:string;fileId:string}){return this.http.post<DocumentSummary>(base+'/document-summaries',body);}
   handoverReports(){return this.http.get<HandoverReport[]>(base+'/handover-reports');}

@@ -25,6 +25,7 @@ import { PublicHeader } from './public-header';
     <button type="button" class="secondary" (click)="logout()">Me déconnecter</button>
     <button type="button" class="secondary !text-danger" (click)="remove()">{{confirming()?'Confirmer la suppression':'Supprimer mon compte'}}</button>
   } @else if(ready()){
+    <nav aria-label="Type de compte" class="grid grid-cols-2 gap-1 rounded-2xl border border-line bg-bg p-1 text-center text-sm font-semibold"><span aria-current="page" class="flex min-h-12 items-center justify-center rounded-xl bg-card text-brand shadow-sm">Particulier</span><a routerLink="/login" class="flex min-h-12 items-center justify-center rounded-xl text-mute">Professionnel</a></nav>
     <div><h1 class="text-2xl font-bold text-ink">{{registering()?'Créer mon compte':'Connexion'}}</h1><p class="text-sm text-mute">Pour retrouver les rendez-vous pris en étant connecté.</p></div>
     <form class="panel space-y-4" [formGroup]="login" (ngSubmit)="submit()">
       @if(registering()){<label class="block text-sm font-semibold">Nom<input class="field mt-2" formControlName="name" autocomplete="name"></label>}

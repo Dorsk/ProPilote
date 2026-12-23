@@ -34,12 +34,14 @@ public class OrganizationProfileController {
             @Size(max=500) String insuranceInfo,
             @Size(max=500) String paymentTerms,
             @Min(1) @Max(365) int quoteValidityDays,
-            boolean vatExempt) {
+            boolean vatExempt,
+            @Email @Size(max=320) String ownerEmail,
+            @Email @Size(max=320) String billingEmail) {
         public Profile {
             if(siret!=null)siret=siret.replaceAll("\\s","");
         }
     }
-    private static final String SELECT="SELECT name,address,postcode,city,phone,contact_email,siret,vat_number,legal_info,insurance_info,payment_terms,quote_validity_days,vat_exempt FROM organizations WHERE id=?";
+    private static final String SELECT="SELECT name,address,postcode,city,phone,contact_email,siret,vat_number,legal_info,insurance_info,payment_terms,quote_validity_days,vat_exempt,owner_email,billing_email FROM organizations WHERE id=?";
     private final JdbcTemplate db;
     private final StorageService storage;
     OrganizationProfileController(JdbcTemplate db,StorageService storage){this.db=db;this.storage=storage;}
@@ -67,7 +69,7 @@ public class OrganizationProfileController {
     private String logoPath(UUID org){return db.queryForObject("SELECT logo_path FROM organizations WHERE id=?",String.class,org);}
 
     static Profile load(JdbcTemplate db,java.util.UUID organizationId){
-        return db.queryForObject(SELECT,(rs,n)->new Profile(rs.getString(1),rs.getString(2),rs.getString(3),rs.getString(4),rs.getString(5),rs.getString(6),rs.getString(7),rs.getString(8),rs.getString(9),rs.getString(10),rs.getString(11),rs.getInt(12),rs.getBoolean(13)),organizationId);
+        return db.queryForObject(SELECT,(rs,n)->new Profile(rs.getString(1),rs.getString(2),rs.getString(3),rs.getString(4),rs.getString(5),rs.getString(6),rs.getString(7),rs.getString(8),rs.getString(9),rs.getString(10),rs.getString(11),rs.getInt(12),rs.getBoolean(13),rs.getString(14),rs.getString(15)),organizationId);
     }
     private SecurityConfig.Principal owner(){
         var principal=SecurityConfig.current();
@@ -77,8 +79,8 @@ public class OrganizationProfileController {
     @GetMapping public Profile get(){return load(db,owner().organizationId());}
     @PutMapping @Transactional public Profile update(@Valid @RequestBody Profile p){
         var actor=owner();
-        db.update("UPDATE organizations SET name=?,address=?,postcode=?,city=?,phone=?,contact_email=?,siret=?,vat_number=?,legal_info=?,insurance_info=?,payment_terms=?,quote_validity_days=?,vat_exempt=? WHERE id=?",
-                p.name().trim(),p.address(),p.postcode(),p.city(),p.phone(),p.contactEmail(),p.siret(),p.vatNumber(),p.legalInfo(),p.insuranceInfo(),p.paymentTerms(),p.quoteValidityDays(),p.vatExempt(),actor.organizationId());
+        db.update("UPDATE organizations SET name=?,address=?,postcode=?,city=?,phone=?,contact_email=?,siret=?,vat_number=?,legal_info=?,insurance_info=?,payment_terms=?,quote_validity_days=?,vat_exempt=?,owner_email=?,billing_email=? WHERE id=?",
+                p.name().trim(),p.address(),p.postcode(),p.city(),p.phone(),p.contactEmail(),p.siret(),p.vatNumber(),p.legalInfo(),p.insuranceInfo(),p.paymentTerms(),p.quoteValidityDays(),p.vatExempt(),p.ownerEmail(),p.billingEmail(),actor.organizationId());
         db.update("INSERT INTO audit_logs(organization_id,actor_user_id,action,subject_type,subject_id) VALUES (?,?,'ORGANIZATION_PROFILE_UPDATED','ORGANIZATION',?)",actor.organizationId(),actor.userId(),actor.organizationId());
         return load(db,actor.organizationId());
     }

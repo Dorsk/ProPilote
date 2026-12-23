@@ -66,7 +66,7 @@ export class PublicBookingPage implements OnInit {
   pick(a:Address){this.form.patchValue({address:a.name,postcode:a.postcode,city:a.city});}
   choosePhotos(event:Event){
     const files=[...((event.target as HTMLInputElement).files??[])];
-    if(files.length>3||files.some(f=>f.size>10_000_000)){this.error.set('Trois photos au maximum, de 10 Mo chacune.');(event.target as HTMLInputElement).value='';this.photos=[];return;}
+    if(files.length>3||files.some(f=>f.size>30_000_000)){this.error.set('Trois photos au maximum, de 30 Mo chacune.');(event.target as HTMLInputElement).value='';this.photos=[];return;}
     this.photos=files;this.error.set('');
   }
   send(){
